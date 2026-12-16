@@ -21,8 +21,8 @@
 <script src="kadett.js"></script>
 <script>
 // mesma disposição do painel original, ampliada 1,6x e centralizada na tela
-const M = (x, y) => [(x - 602.5) * 1.6 + 960, (y - 282) * 1.6 + 360];
-Kadett.build({ target: document.getElementById('painel'), place: Object.fromEntries(Object.entries(Kadett.ORIGEM).map(([k, [x, y]]) => [k, [...M(x, y), 1.6]])) });
+const M = (x, y) => [(x - 602.4) * 1.6 + 960, (y - 282) * 1.6 + 360];
+Kadett.build({ target: document.getElementById('painel'), fundo: 'fundo_dashboard.webp', place: Object.fromEntries(Object.entries(Kadett.ORIGEM).map(([k, [x, y]]) => [k, [...M(x, y), 1.6]])) });
 </script>
 </body>
 </html>

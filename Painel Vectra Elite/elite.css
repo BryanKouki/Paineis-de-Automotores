@@ -4,7 +4,7 @@
   svg.lit{--num:#f7c162;--imp:#f7b54e}
   .marca{fill:#f2f2ef}
   .lit .marca{fill:#eef4f6}
-  .faixa{fill:#585c61}
+  .faixa{fill:#878d91}
   .lit .faixa{fill:#3f4246}
   .verm{fill:#e3342b}
   .lit .verm{fill:#ff3a2e}
@@ -16,15 +16,18 @@
   .num{fill:var(--num);text-anchor:middle;dominant-baseline:central}
   .num.laranja{fill:var(--imp)}
   .txt{text-anchor:middle}
-  .jan{fill:#2a2c2f}
-  .lit .jan{fill:#18191b}
-  .lcd{fill:#111214}
+  /* as peças aparecem na imagem renderizada (fundo.webp, Vectra Elite/scripts/material.py); estas formas são só o gabarito dela */
+  .jan,.lcd,.faceC,.cromo,.cubo{fill:none;stroke:none}
+  .lit .fundo{filter:brightness(.4)}
   .lit .marcas{filter:drop-shadow(0 0 1.1px rgba(255,196,110,.6))}
-  .lit .cromo{filter:brightness(.42)}
-  .lit .faceC{filter:brightness(.55)}
   /* luzes: só o símbolo acende, na cor dele; apagado não aparece (foto 01) */
   .luz path{fill:var(--c);opacity:0}
   .luz.on path{opacity:1;filter:drop-shadow(0 0 1.6px var(--c))}
-  /* ponteiros vermelhos (fotos 01 e 02), mais vivos de noite; cubo escuro por cima */
-  .agulha{fill:#d9412f;filter:drop-shadow(.5px 1px .8px #000a)}
-  .lit .agulha{fill:#ff2f2a;filter:drop-shadow(0 0 1.6px #ff3b30)}
+  /* ponteiros vermelhos (fotos 01, 02 e 11), mais vivos de noite; a sombra fica fora do grupo que gira e cai sempre para baixo */
+  .agulha{--claro:#f2514a;--escuro:#b02a27;fill:color-mix(in srgb,var(--claro),var(--escuro))}
+  .agulha.fe{fill:color-mix(in srgb,var(--claro) var(--fe),var(--escuro))}
+  .agulha.fd{fill:color-mix(in srgb,var(--claro) var(--fd),var(--escuro))}
+  .lit .agulha{--claro:#ff4a42;--escuro:#ee2a26}
+  .toco{fill:#1a1b1d}
+  .cai{filter:drop-shadow(0 2.2px 1.4px #000b)}
+  .lit .cai{filter:drop-shadow(0 0 1.6px #ff3b30)}

@@ -5,9 +5,9 @@
   const $ = id => document.getElementById(id);
   const TANQUE = 60;
 
-  // Vectra Elite 2.4 16V FlexPower (o do emblema): potência, torque, peso, pneus e tanque da ficha técnica; as relações do câmbio e
-  // do diferencial não achei em fonte confiável e são estimadas. Na ignição: bateria, óleo e injeção até o motor pegar
-  const VEICULO = { cv: 146, rpmCv: 5800, kgfm: 23.2, rpmKgfm: 4200, rpmMax: 6500, lenta: 800, marchas: [3.58, 2.02, 1.35, 1.03, .81], re: 3.31, final: 3.63,
+  // Vectra Elite 2.4 16V FlexPower (o do emblema): potência, torque, peso, pneus e tanque da ficha técnica; o câmbio é o automático
+  // de 4 marchas da ficha; as relações dele e do diferencial não achei em fonte confiável e são estimadas. Na ignição: bateria, óleo e injeção até o motor pegar
+  const VEICULO = { cv: 146, rpmCv: 5800, kgfm: 23.2, rpmKgfm: 4200, rpmMax: 6500, lenta: 800, automatico: true, marchas: [3.67, 2.10, 1.39, 1.00], re: 4.02, final: 2.81,
     pneu: [215, 50, 17], kg: 1430, cxA: .62, inercia: .18, tanque: TANQUE,
     entreEixos: 2.70, frente: .61, hcg: .54, tracao: 'D', freioDiant: .78, esterco: .58,
     chave: { ateLigar: ['bat', 'oleo', 'inj'], teste: [] } };
@@ -76,5 +76,6 @@
     requestAnimationFrame(quadro);
   })(ultimo);
   desenha();
+  if (typeof Controle !== 'undefined') Controle.hodometro(() => odo, k => odo = k);
   if (typeof Controle !== 'undefined') Controle.ligar(VEICULO);
 })();

@@ -19,6 +19,10 @@ const Controle = (() => {
     alerta: ['Pisca-alerta', 'H', 'Share', { b: 8 }],
     alto: ['Farol alto', 'F', 'Direcional ↑', { b: 12 }], farol: ['Faróis (iluminação)', 'L', 'L3', { b: 10 }],
   };
+  // câmbio em H: a alavanca segura um botão enquanto está engatada; no meio (neutro), nenhum
+  const ALAVANCA = { m1: 1, m2: 2, m3: 3, m4: 4, m5: 5, m6: 6, mre: -1 };
+  // Logitech G29 (chave do volante em PS3), que não vem no layout padrão: borboletas e alavanca (Driving Force Shifter) já saem ligadas. O resto se liga na lista
+  const EH_G29 = /046d.*c24f/i, G29 = { sobe: { b: 4 }, desce: { b: 5 }, m1: { b: 12 }, m2: { b: 13 }, m3: { b: 14 }, m4: { b: 15 }, m5: { b: 16 }, m6: { b: 17 }, mre: { b: 18 } };
   // teclas, pela posição no teclado (e.code): as de um toque e as de segurar
   const TOQUES = { KeyE: 'sobe', KeyQ: 'desce', KeyR: 're', KeyI: 'ignicao', KeyL: 'farol', KeyF: 'alto', KeyA: 'setaE', KeyD: 'setaD', KeyH: 'alerta' };
   const SEGURAR = { acel: 'KeyW', freio: 'KeyS', embr: 'ShiftLeft', mao: 'Space', esq: 'ArrowLeft', dirt: 'ArrowRight' };
@@ -41,7 +45,8 @@ const Controle = (() => {
   // quanto o comando está acionado no controle: 0 em repouso, 1 no fim do curso (a direção vai de -1 a 1, positiva para a esquerda)
   const le = (pads, f) => {
     let l = ligas[f], p = l && pads.find(p => p.id === l.id);
-    if (!p) { l = FUNCOES[f][3]; p = pads.find(p => p.mapping === 'standard'); } // sem ligação (ou sem o aparelho dela) vale o layout padrão
+    if (!p) { l = G29[f]; p = l && pads.find(p => EH_G29.test(p.id)); }
+    if (!p) { l = (FUNCOES[f] || [])[3]; p = l && pads.find(p => p.mapping === 'standard'); } // sem ligação (ou sem o aparelho dela) vale o layout padrão
     if (!p) return 0;
     if ('b' in l) return p.buttons[l.b] ? p.buttons[l.b].value : 0;
     const x = p.axes[l.e], ch = p.index + '.' + l.e;
@@ -61,7 +66,7 @@ const Controle = (() => {
 #teclasLista table{border-collapse:collapse}#teclasLista th,#teclasLista td{text-align:left;padding:2px 14px 2px 0}#teclasLista th{color:#8b949e;font-weight:400}
 #teclasLista button{padding:1px 8px;font:inherit}#teclasLista button.ouve{color:#ffc56e;border-color:#ffc56e}
 #teclasLista p{margin:8px 0 6px;max-width:32em;color:#8b949e}#teclasLista label{margin-right:12px}</style>
-<div style="position:fixed;top:24px;right:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#e6e9ee;font:700 30px system-ui,sans-serif">
+<div id="canto" style="position:fixed;top:24px;right:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#e6e9ee;font:700 30px system-ui,sans-serif">
   <span id="aviso" style="font:600 12px system-ui,sans-serif;color:#ff7b6b"></span>
   <input id="somVol" type="range" min="0" max="1" step="0.05" aria-label="Volume do som do motor" title="Volume do som do motor" hidden>
   <button id="somBtn" aria-label="Som do motor" aria-pressed="false" title="Som do motor" hidden><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M1 5.5h3.5L9 1.5v13L4.5 10.5H1z" fill="currentColor"/><path class="ondas" d="M12 5q2 3 0 6M14.5 3q3.5 5 0 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
@@ -116,10 +121,12 @@ const Controle = (() => {
    * pneu [largura mm, perfil %, aro pol], kg, cxA (Cx x área frontal, m²), inercia (do motor, kg·m²) e tanque (litros);
    * entreEixos (m), frente (fração do peso, com condutor, no eixo dianteiro), hcg (altura do centro de gravidade, m),
    * tracao ('D' dianteira ou 'T' traseira), freioDiant (fração da força de freio na dianteira) e esterco (esterço máximo das rodas, rad).
+   * automatico (opcional) = câmbio automático: P, R, N e D no lugar das marchas, que ele troca sozinho conforme o acelerador.
    * partida (giro a que o motor sobe ao pegar; sem ele, 25% acima da lenta) e semCorte (motor sem corte de giro).
    * chave (só nos carros) = luzes que o miolo comanda: ateLigar (acendem em II e apagam quando o motor pega) e teste (acendem 3 s)
    * turbo (opcional) = { pressao (bar, a regulada de fábrica), inicio e cheio (giro em que começa a encher e em que chega à pressão
-   *   regulada) }. A regulagem vem do #boostReg do painel, se houver; a pressão vai para o #turbo e o acelerador, em %, para o #tps
+   *   regulada), e opcionais: limite (pressão que quebra o motor), assobio e tom (volume e tom do assobio da turbina, 1 = padrão) e
+   *   alivio ({ vol, tom, dur, piado }: o som de fábrica da válvula de alívio) }. A regulagem vem do #boostReg do painel, se houver; a pressão vai para o #turbo e o acelerador, em %, para o #tps
    */
   function ligar(v) {
     const $ = id => document.getElementById(id), luz = id => document.querySelector(`[data-luz="${id}"]`);
@@ -144,15 +151,18 @@ const Controle = (() => {
     const sopro = () => TB ? 1 + .9 * Math.max(0, pressao) : 1;
 
     document.body.insertAdjacentHTML('beforeend', VISOR);
+    if (v.automatico) $('marcha').textContent = 'P';
 
     // lista de comandos: clicar no botão de um comando põe a lista à escuta do controle (aprendendo) até ele ser acionado
     let aprendendo = null, recem = false;
     const desenha = () => {
       const rotulo = f => { const l = ligas[f]; return !l ? FUNCOES[f][2] : 'b' in l ? 'Botão ' + (l.b + 1) : 'Eixo ' + (l.e + 1); };
       const pede = f => f === 'dir' ? (aprendendo.eixo ? 'agora centralize…' : 'vire para a esquerda e segure…') : aprendendo.eixo ? 'agora solte…' : 'acione e segure…';
-      $('teclasLista').innerHTML = `<table><tr><th>Função</th><th>Teclado</th><th>Controle ou volante</th></tr>${Object.keys(FUNCOES).map(f =>
-        `<tr><td>${FUNCOES[f][0]}</td><td>${FUNCOES[f][1]}</td><td><button data-f="${f}"${aprendendo && aprendendo.f === f ? ` class="ouve">${pede(f)}` : `>${rotulo(f)}`}</button></td></tr>`).join('')}</table>
+      const auto = v.automatico ? { sobe: 'Câmbio em D', desce: 'Câmbio em N; de novo, P (parado)', re: 'Câmbio em R (parado)' } : {};
+      $('teclasLista').innerHTML = `<table><tr><th>Função</th><th>Teclado</th><th>Controle ou volante</th></tr>${Object.keys(FUNCOES).filter(f => f !== 'embr' || !v.automatico).map(f =>
+        `<tr><td>${auto[f] || FUNCOES[f][0]}</td><td>${FUNCOES[f][1]}</td><td><button data-f="${f}"${aprendendo && aprendendo.f === f ? ` class="ouve">${pede(f)}` : `>${rotulo(f)}`}</button></td></tr>`).join('')}</table>
 <p>Para trocar um comando, clique nele e acione o botão, o pedal ou o volante. Vale qualquer controle, volante, pedaleira ou câmbio ligado ao computador.</p>
+<p>Câmbio em H (a alavanca do G29 já sai ligada):<br>${Object.keys(ALAVANCA).map(f => `<button data-f="${f}" title="${ligas[f] ? rotulo(f) : 'Clique e engate a alavanca'}"${aprendendo && aprendendo.f === f ? ' class="ouve">engate…' : `>${f === 'mre' ? 'R' : f[1]}${ligas[f] ? ' ✓' : ''}`}</button>`).join(' ')}${v.automatico ? '<br>Neste carro, automático: qualquer marcha põe em D, no meio é N e a ré é R; para o P, desça marcha.' : ''}</p>
 <label><input type="checkbox" id="volante"${ligas.volante ? ' checked' : ''}> Volante (direção direta)</label><button id="padrao">Restaurar padrão</button>`;
     };
     const lista = abre => { $('teclasLista').hidden = !abre; $('teclas').setAttribute('aria-expanded', abre); aprendendo = null; desenha(); };
@@ -194,15 +204,16 @@ const Controle = (() => {
       if (!audio || !assobio) return;
       const t = audio.currentTime, vai = (p, x) => p.setTargetAtTime(x, t, .05);
       const cheio = Math.max(0, Math.min(1, (pressao + .25) / (Math.max(.4, regulada()) + .25))); // 0 sem pressão, 1 na regulada
-      const f = 1400 + 4200 * cheio + .25 * rpm;                                         // tom da turbina
+      const f = (1400 + 4200 * cheio + .25 * rpm) * (TB.tom || 1);                       // tom da turbina
       vai(assobio.frequency, f); vai(assobio2.frequency, f * 1.5);
-      vai(tomTurbo.gain, mudo ? 0 : nivel * volume * .055 * cheio ** 2);
-      vai(ganhoChiado.gain, mudo ? 0 : nivel * volume * .09 * cheio ** 1.5); vai(chiado.frequency, 3500 + 3000 * cheio);
+      vai(tomTurbo.gain, mudo ? 0 : nivel * volume * .055 * cheio ** 2 * (TB.assobio ?? 1));
+      vai(ganhoChiado.gain, mudo ? 0 : nivel * volume * .09 * cheio ** 1.5 * (TB.assobio ?? 1)); vai(chiado.frequency, 3500 + 3000 * cheio);
     };
     // a válvula de alívio: um espirro de ar com o piado da válvula (um assobio que desce de tom e treme, como a válvula batendo).
     // Quanto mais pressão havia, mais alto, mais agudo e mais longo. O som se ajusta no regulador da válvula (o botão ao lado do
     // alto-falante): volume, tom, duração e quanto de piado; o ajuste fica gravado no navegador para cada painel
-    const AJ_PADRAO = { vol: 1, tom: 1, dur: 1, piado: 1 }, AJ_CHAVE = 'alivio:' + decodeURIComponent(location.pathname.split('/').slice(-2, -1)[0] || '');
+    // o padrão (o "Som original") pode vir do veículo: v.turbo.alivio, por exemplo uma válvula de fábrica que recircula e quase não se ouve
+    const AJ_PADRAO = { vol: 1, tom: 1, dur: 1, piado: 1, ...((v.turbo || {}).alivio) }, AJ_CHAVE = 'alivio:' + decodeURIComponent(location.pathname.split('/').slice(-2, -1)[0] || '');
     let aj = { ...AJ_PADRAO };
     try { aj = { ...AJ_PADRAO, ...JSON.parse(localStorage[AJ_CHAVE] || '{}') }; } catch (e) { }
     const alivio = (p, teste) => {
@@ -292,6 +303,18 @@ const Controle = (() => {
     let vx = 0, vy = 0, wz = 0, u = [0, 0], ax = 0;
     let maoAntes = false, chaveAntes = ''; // último estado do freio de mão e de ignição+marcha que a simulação passou para as luzes
     let cortando = false;                  // corte de giro em ação
+    // câmbio automático: o seletor. P e N soltam o motor das rodas; R e P só parado. Em D, já entra na marcha que a velocidade pede
+    let posicao = 'P', trocouEm = 0;
+    let hVista, hFeita = 0, hFalta = false; // alavanca em H: posição lida no quadro anterior, a última atendida e se ela ainda não entrou
+    const roda = m => giro(Math.max(Math.abs(u[motriz]), Math.abs(vx)), m);
+    const sobeEm = acel => v.rpmMax * (.34 + .6 * acel);   // giro da troca: cedo com o pé leve, perto do limite com o pé no fundo
+    const seletor = p => {
+      if (p === 'D' ? vx < -1 : p !== 'N' && Math.abs(vx) >= 1) return;
+      if (p === 'D' && posicao !== 'D') { marcha = 1; while (marcha < v.marchas.length && roda(marcha) > sobeEm(0)) marcha++; }
+      else if (p !== 'D') marcha = p === 'R' ? -1 : 0;
+      posicao = p;
+    };
+    if (v.automatico) for (const b of document.querySelectorAll('[data-cambio]')) b.addEventListener('click', () => { if (simulando) seletor(b.dataset.cambio); });   // os botões P R N D do painel, se houver
     let perdaTexto = '', perdaAte = 0;     // aviso de perda de aderência, que fica uns instantes na tela
     // combustível: a simulação gasta o que o slider mostra. Com o tanque praticamente vazio (meio por cento) o motor engasga por
     // alguns segundos e morre
@@ -306,13 +329,14 @@ const Controle = (() => {
     const ativa = () => { // assume de onde os sliders estão
       if (simulando) return;
       simulando = true; vx = (+$('vel').value || 0) / 3.6; u = [vx, vx]; vy = wz = ax = 0;
+      if (v.automatico) { if (posicao === 'D') { posicao = ''; seletor('D'); } else if (vx >= 1) seletor('N'); }
       litros = +$('comb').value * porUnidade; morto = litros <= SECO; ponteiros();
     };
     const seguras = new Set(), toques = new Set();
-    for (const id of ['vel', 'rpm']) if ($(id)) $(id).addEventListener('input', e => { if (e.isTrusted) { simulando = false; ponteiros(); } });
+    for (const id of ['vel', 'rpm', 'acel']) if ($(id)) $(id).addEventListener('input', e => { if (e.isTrusted) { simulando = false; ponteiros(); } });
     addEventListener('keydown', e => {
       if (e.code === 'Escape' && aprendendo) { aprendendo = null; desenha(); }
-      if (e.ctrlKey || e.altKey || e.metaKey || e.target.matches('select')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target.matches('select, input[type=number]')) return;
       if (TOQUES[e.code]) { if (!e.repeat) toques.add(TOQUES[e.code]); return; }
       if (!Object.values(SEGURAR).includes(e.code)) return;
       // o espaço ainda aciona o botão em foco e as setas ainda mexem no slider em foco; fora disso, não rolam a página
@@ -403,7 +427,10 @@ const Controle = (() => {
       // comandos de um toque no controle: valem na subida (num eixo, ao passar da metade do curso)
       const on = {};
       for (const f of Object.values(TOQUES)) { on[f] = le(pads, f) > .5; if (on[f] && !antes[f] && !recem) toques.add(f); }
-      antes = on; recem = false;
+      antes = on;
+      const alavanca = ALAVANCA[Object.keys(ALAVANCA).find(f => le(pads, f) > .5)] || 0;
+      if (alavanca !== hVista && hVista !== undefined && !recem) ativa(); // ao abrir a página, a alavanca já engatada não assume o painel
+      hVista = alavanca; recem = false;
       // no teclado o pedal é tudo ou nada; aqui ele desce e sobe aos poucos, como um pé. O freio vai a 78%, o máximo antes de as
       // rodas travarem em linha reta; com um pedal ou gatilho de verdade dá para passar disso e travar
       const pedal = (atual, tecla, fundo) => atual + ((seguras.has(tecla) ? fundo : 0) - atual) * Math.min(1, dt * (seguras.has(tecla) ? 3 : 8));
@@ -411,17 +438,41 @@ const Controle = (() => {
       const curso = x => Math.max(0, Math.min(1, x)), acelP = curso(le(pads, 'acel')), freioP = curso(le(pads, 'freio'));
       const acel = Math.max(acelP, acelT), freio = Math.max(freioP, freioT), mao = le(pads, 'mao') > .5 || seguras.has(SEGURAR.mao);
       // embreagem: pisada (além da metade do curso), solta o motor das rodas. Não é preciso pisar para trocar de marcha
-      const embr = le(pads, 'embr') > .5 || seguras.has(SEGURAR.embr);
+      const embr = !v.automatico && (le(pads, 'embr') > .5 || seguras.has(SEGURAR.embr));
       if (toques.size || seguras.size || mao || embr || acelP > .1 || freioP > .1) ativa();
       if (!simulando) { tocaSom(0, 0, 0); tocaTurbo(0); return; }
 
-      // marchas em sequência (ré, neutro, 1ª…). Como no jogo, não reduz se o giro passaria do limite nem engata a ré andando
-      if (toques.has('sobe') && marcha < v.marchas.length) marcha++;
-      if (toques.has('desce')) {
-        const m = marcha - 1;
-        if (m > 0 ? giro(Math.abs(u[motriz]), m) < v.rpmMax + 300 : m === 0 || (v.re && Math.abs(vx) < 1)) marcha = m;
+      // câmbio em H: a marcha entra quando a alavanca muda. Se o giro passaria do limite, ou na ré andando, fica em neutro até dar
+      if (toques.has('sobe') || toques.has('desce') || toques.has('re')) hFalta = false;
+      if (alavanca !== hFeita) { hFeita = alavanca; hFalta = true; }
+      if (hFalta) {
+        if (v.automatico) { const p = alavanca > 0 ? 'D' : alavanca ? 'R' : 'N'; seletor(p); hFalta = posicao !== p; }
+        else {
+          const entra = !alavanca || (alavanca > 0 ? alavanca <= v.marchas.length && giro(Math.abs(u[motriz]), alavanca) < v.rpmMax + 300 : v.re && Math.abs(vx) < 1);
+          marcha = entra ? alavanca : 0; hFalta = !entra;
+        }
+        if (hFalta) { perdaTexto = 'A marcha não entra'; perdaAte = agora + 100; }
       }
-      if (toques.has('re') && v.re && Math.abs(vx) < 1) marcha = -1;
+      // marchas em sequência (ré, neutro, 1ª…). Como no jogo, não reduz se o giro passaria do limite nem engata a ré andando
+      if (v.automatico) {
+        if (toques.has('sobe')) seletor('D');
+        if (toques.has('desce')) seletor(posicao === 'N' ? 'P' : 'N');
+        if (toques.has('re')) seletor('R');
+        // em D: sobe quando o giro passa do ponto; reduz quando a marcha de baixo ficaria com folga abaixo dele (assim não fica indo e voltando)
+        if (posicao === 'D' && agora - trocouEm > 350) {
+          const era = marcha, ponto = sobeEm(acel);
+          if (marcha < v.marchas.length && giro(Math.abs(u[motriz]), marcha) > ponto) marcha++;
+          else if (marcha > 1 && roda(marcha - 1) < .72 * ponto) marcha--;
+          if (marcha !== era) trocouEm = agora;
+        }
+      } else {
+        if (toques.has('sobe') && marcha < v.marchas.length) marcha++;
+        if (toques.has('desce')) {
+          const m = marcha - 1;
+          if (m > 0 ? giro(Math.abs(u[motriz]), m) < v.rpmMax + 300 : m === 0 || (v.re && Math.abs(vx) < 1)) marcha = m;
+        }
+        if (toques.has('re') && v.re && Math.abs(vx) < 1) marcha = -1;
+      }
 
       // luzes
       // setas: a alavanca liga uma e desliga a outra; painéis com uma luz só para as duas (Corsa, Kadett) piscam a mesma
@@ -583,9 +634,33 @@ const Controle = (() => {
       mostra('comb', litros / porUnidade, .1); mostra('rpm', rpm, 10); mostra('vel', Math.abs(u[0]) * 3.6, .1);
       if (TB) { tocaTurbo(funciona ? 1 : 0); const e = $('turbo'), s = pressao.toFixed(2); if (e && e.value !== s) { e.value = s; e.dispatchEvent(new Event('input')); } }
       mostra('tps', acel * 100, 1);
-      $('marcha').textContent = marcha > 0 ? marcha : marcha ? 'R' : 'N';
+      $('marcha').textContent = v.automatico ? posicao : marcha > 0 ? marcha : marcha ? 'R' : 'N';
     })(ultimo);
   }
 
-  return { ligar };
+  /**
+   * Campo "Quilometragem" nos controles: le() devolve o hodômetro total do painel, em km, e poe(km) muda. Depois que o usuário põe um
+   * valor, ele fica gravado no navegador, um por pasta de painel, e segue contando do ponto em que parou. Devolve a função que repõe o
+   * valor gravado (para o Reset dos painéis).
+   */
+  function hodometro(le, poe, max = 999999) {
+    const chave = 'km ' + decodeURIComponent(location.pathname.split('/').slice(-2, -1)[0]);
+    document.getElementById('mult').closest('label').insertAdjacentHTML('afterend',
+      `<label>Quilometragem <input id="km" type="number" min="0" max="${max}" step="1" style="width:7.5em;font:inherit;color:inherit;background:#0b0d10;border:1px solid #3a4350;border-radius:4px;padding:2px 6px"> km</label>`);
+    const campo = document.getElementById('km');
+    let visto = -1, meu = false; // meu: o usuário já pôs um valor, então ele é gravado
+    const grava = () => { if (meu) try { localStorage[chave] = le().toFixed(1); } catch (e) { } };
+    const repoe = () => { let k = null; try { k = localStorage[chave]; } catch (e) { } if (k >= 0 && k <= max + 1) { meu = true; poe(+k); } };
+    repoe();
+    campo.onchange = () => {
+      const k = Math.min(max, Math.max(0, Math.floor(+campo.value))); if (campo.value !== '') { meu = true; poe(k); }
+      visto = -1; grava();
+    };
+    campo.onkeydown = e => { if (e.key === 'Enter') campo.blur(); }; // o blur grava e devolve o teclado à direção
+    setInterval(() => { if (le() >= max + 1) poe(le() % (max + 1)); const k = Math.floor(le()); if (k === visto || campo === document.activeElement) return; visto = k; campo.value = k; grava(); }, 200);
+    addEventListener('pagehide', grava);
+    return repoe;
+  }
+
+  return { ligar, hodometro };
 })();

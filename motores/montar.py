@@ -10,6 +10,37 @@ w = wave.open(arq); FS = w.getframerate()
 x = np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(float) / 32768
 marcas = json.load(open(arq[:-4] + '.json'))
 
+def desclica(x, limiar=30):
+    """O Engine Simulator, quando atrasa, solta degraus na onda (de uma amostra para a outra o som pula), que se ouvem como cliques.
+    Cada degrau sai do resto da onda: o pulo vira um deslocamento que some suave em uns 4 ms. Volta a onda e quantos tirou."""
+    y = x.copy(); d = np.diff(y)
+    e = np.abs(d[1:-1] - (d[:-2] + d[2:]) / 2)                           # o quanto o passo foge dos vizinhos
+    ruido = np.convolve(e, np.ones(441) / 441, 'same') + 1e-4
+    pico = e == np.max(np.lib.stride_tricks.sliding_window_view(np.pad(e, 3), 7), axis=1)  # um degrau acusa 3 amostras: fica a do meio
+    saltos = np.where(pico & (e > limiar * ruido) & (e > .03))[0] + 2
+    tau = .004 * FS; cauda = np.exp(-np.arange(int(6 * tau)) / tau)
+    for i in saltos:
+        j = y[i] - y[i - 1] - ((y[i - 1] - y[i - 2]) + (y[i + 1] - y[i])) / 2 if i + 1 < len(y) else 0
+        n = min(len(cauda), len(y) - i); y[i:i + n] -= j * cauda[:n]
+    return y, len(saltos)
+
+def descorta(x, teto=.97):
+    """O Engine Simulator acerta o volume sozinho e corta os picos mais altos (topos retos, que soam ásperos). Cada trecho reto é
+    refeito por uma parábola ajustada nas amostras dos dois lados, e o som todo é baixado para caber. Volta a onda e quantos refez."""
+    y = x.copy(); fora = np.abs(y) >= teto * np.abs(y).max()
+    bordas = np.diff(fora.astype(int)); ini = np.where(bordas == 1)[0] + 1; fim = np.where(bordas == -1)[0] + 1
+    n = 0
+    for a, b in zip(ini, fim[fim > ini[0]] if len(ini) else []):
+        if b - a < 2 or a < 4 or b + 4 > len(y): continue
+        lados = np.r_[a - 4:a, b:b + 4]
+        t = np.abs(y[a])                                                # o teto; a parábola passa dele, mas no máximo 60%
+        y[a:b] = np.clip(np.polyval(np.polyfit(lados, y[lados], 2), np.arange(a, b)), -1.6 * t, 1.6 * t); n += 1
+    return y / max(1, np.abs(y).max()) * .97, n
+
+x, n_cortes = descorta(x)                                            # primeiro, enquanto os topos ainda estão no teto
+x, n_cliques = desclica(x)
+print(f'degraus tirados: {n_cliques}; picos cortados refeitos: {n_cortes}')
+
 def ciclo(t, jan=.5):
     """frequência (Hz) do pico de autocorrelação mais forte no trecho que começa em t, e a força dele"""
     seg = x[int(t * FS):int((t + jan) * FS)]; seg = seg - seg.mean(); n = len(seg)
@@ -86,6 +117,10 @@ while alvo + K * .4 <= teto:
     pos = (c + tau) * FS
     lacos.append((alvo, laco(np.interp(pos, np.arange(len(x)), x), n_c, cic)))
     alvo += passo
+# laço de emenda ruim (o som do fim não continua o do começo) bate a cada volta; sem ele, o painel mistura os vizinhos
+ruins = [r for (r, _), e in list(zip(lacos, emendas))[1:] if e < .6]
+if ruins: print('laços descartados por emenda ruim:', ' '.join('%d' % r for r in ruins))
+lacos, emendas = map(list, zip(*[(l, e) for i, (l, e) in enumerate(zip(lacos, emendas)) if i == 0 or e >= .6]))
 
 # 22.050 Hz, 16 bits, mesmo volume de pico para o conjunto
 pico = max(np.abs(l).max() for _, l in lacos)

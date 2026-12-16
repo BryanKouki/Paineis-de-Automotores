@@ -18,15 +18,13 @@ button[aria-pressed=true]{background:var(--c,#ffc56e);color:#111;border-color:va
 
 /* painel verdadeiro: números e traços pequenos brancos, traços grandes coloridos, ponteiros laranja */
 svg{--marca:#f1f1ee;--ponteiro:#f0692c}
-.housing{transition:filter .4s}
-.lit .housing{filter:brightness(.35)}
-/* de noite o mostrador cinza fica escuro: só as marcas e as luzes aparecem (foto de noite) */
-.face,.quadro,.jan,.lamp .bg{transition:filter .4s}
-.lit .face,.lit .quadro,.lit .jan,.lit .lamp:not(.on) .bg{filter:brightness(.42)}
-.face{fill:url(#kFace)}
-.quadro{fill:#3d4247}
-.jan{fill:#3a3c40}
-.furo{fill:#111214}
+/* as peças aparecem na imagem renderizada (fundo*.webp, Kadett GLS 98/scripts/material.py); estas formas são só o gabarito dela */
+.fundo{transition:filter .4s}
+.lit .fundo{filter:brightness(.36)} /* de noite o mostrador cinza fica escuro: só as marcas e as luzes aparecem (foto de noite) */
+.face,.quadro,.jan,.furo,.cubo,.dwin,.orelha,.etiqueta,.lenteCarc,.chapa{fill:none;stroke:none}
+.borda{fill:url(#borda);pointer-events:none}
+.lit .borda{opacity:0}
+.fresta{stroke:#0a0c0d;stroke-width:2}
 /* números só com o preenchimento, suavizados em tons de cinza (opacidade quase 1), sem contorno: em tamanho pequeno não borram */
 .marks{opacity:.999;transition:filter .4s}
 .marks text{text-rendering:geometricPrecision;fill:var(--marca);font:400 22px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central;transition:fill .4s}
@@ -45,26 +43,33 @@ svg{--marca:#f1f1ee;--ponteiro:#f0692c}
 /* iluminação: escala e ponteiros acendem em âmbar, como na foto de noite */
 svg.lit{--marca:#ffb84a}
 .lit .marks{filter:drop-shadow(0 0 3px #ff9d2e)}
-.lit .needle{fill:#ff7a2e;filter:drop-shadow(0 0 4px #ff6a1e)}
+.lit .needle{--claro:#ff8f45;--escuro:#e8622a;filter:drop-shadow(0 0 4px #ff6a1e)}
 /* reserva: a bomba acende em vermelho */
 .marks .low .icf{fill:#ff3b30!important}
 .marks .low .ic{stroke:#ff3b30!important}
 .marks .low{filter:drop-shadow(0 0 4px #ff3b30)}
-.needle{fill:var(--ponteiro);stroke:#0006;stroke-width:.4;transition:transform .25s ease-out,fill .4s;filter:drop-shadow(1.5px 2.5px 1.5px #0009)}
-.cubo{fill:url(#kCubo)}
+.needle{--claro:#f98343;--escuro:#a94311;transition:transform .25s ease-out}
+.needle .fe{fill:color-mix(in srgb,var(--claro) var(--fe),var(--escuro))}
+.needle .fd{fill:color-mix(in srgb,var(--claro) var(--fd),var(--escuro))}
+.needle .fm{fill:color-mix(in srgb,var(--claro) 80%,var(--ponteiro))}
+.sombra{filter:drop-shadow(0 4px 2.2px #000a)}
 .drum{opacity:.999}
-.drum .dwin{fill:#0b0c0d}
+.drum .vao{stroke:#000;stroke-width:1.6}
 .drum text{fill:#ecebe6;font:15px Arial,Helvetica,sans-serif;text-anchor:middle}
 .drum .tenth rect{fill:#d8d6cf}
 .drum .tenth text{fill:#151617}
 /* luzes-espia: quem acende é o fundo da janela; o símbolo fica escuro por cima */
-.lamp .bg{fill:#3a3c40}
-#i_bat:not(.on) .bg{fill:#552c2f} /* a luz de carga apagada aparece vermelho-escura */
+.lamp .bg{fill:transparent}
+.lz{fill:url(#lente);opacity:0}
+.lamp.on .lz{opacity:1}
+.lamp.on.blink .lz{animation:blz .7s steps(1) infinite}
+@keyframes blz{50%{opacity:0}}
+#i_bat:not(.on) .bg{fill:#4b3439} /* a luz de carga apagada aparece vermelho-escura */
 .lamp .sym{fill:#0b0c0e;stroke:#0b0c0e;opacity:0;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .lamp.on .bg{fill:var(--c);filter:drop-shadow(0 0 6px var(--c))}
 .lamp.on .sym{opacity:.9}
 .lamp.on.blink .bg{animation:bl .7s steps(1) infinite}
-@keyframes bl{50%{fill:#3a3c40;filter:none}}
+@keyframes bl{50%{fill:transparent;filter:none}}
 .nf{fill:none!important}
 .tr{stroke:none!important}
 #knob{cursor:pointer}

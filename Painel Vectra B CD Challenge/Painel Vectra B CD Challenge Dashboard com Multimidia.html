@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Painel Vectra B CD Challenge Dashboard com Multimidia</title>
 <link rel="stylesheet" href="vectra.css">
+<style>.luz:not(.on) .seta{fill:#2c2e31}</style><!-- soltas, sem a placa, as setas apagadas precisam aparecer -->
 </head>
 <body>
 <!-- tela retangular 1920x720: conta-giros à esquerda, multimídia no meio, velocímetro à direita; o resto da placa em pedaços embaixo -->
@@ -25,27 +26,28 @@
 <script src="multimidia.js"></script>
 <script>
 // a placa é desenhada uma vez (escondida, em unidades do painel) e mostrada em pedaços com <use>, que acompanham os ponteiros e as luzes
-Vectra.build({ target: document.getElementById('painel') });
-// cada pedaço é recortado pelo formato das janelas dele (sem a placa em volta): [janelas, peças soltas por cima, canto de cima à
+const [PX0, PY0, PX1, PY1] = FORMAS.medidas.placa, B = 8; // a imagem cobre a placa com 8 de margem
+Vectra.build({ target: document.getElementById('painel'), fundo: ['fundo_multimidia.webp', PX0 - B, PY0 - B, PX1 - PX0 + 2 * B, PY1 - PY0 + 2 * B] });
+// cada pedaço é recortado pelo formato da janela dele mais a borda dela, 4 para fora (sem a placa em volta): [janelas, peças soltas por cima, canto de cima à
 // esquerda na placa, canto na tela, escala]
 const C = FORMAS.caminhos;
 const PEDACOS = [
-  [['tach'], [], [-48, 34], 30, 20, 1.75],                     // conta-giros
+  [['tach'], [], [-48, 34], 30, 12, 1.75],                     // conta-giros
   [['spd'], ['i_setaE', 'i_setaD'], [248, 16], 1360, 20, 1.32],                // velocímetro e setas
-  [['tf'], [], [655, 36], 30, 455, 1.1],                       // temperatura e combustível
-  [['b1'], [], [-48, 297], 330, 470, 1.2],                     // luzes da esquerda
-  [['b2'], [], [164, 295], 330, 545, 1.2],                     // luzes do meio
+  [['tf'], [], [655, 36], 30, 465, 1.06],                       // temperatura e combustível
+  [['b1'], [], [-48, 297], 328, 480, 1.14],                     // luzes da esquerda
+  [['b2'], [], [164, 295], 328, 556, 1.14],                     // luzes do meio
   [['lcdFora'], [], [502, 239], 1360, 425, 1.5],               // visor
   [['velmax'], [], [681, 241], 1630, 425, 1.3],                // VEL MAX e reserva
   [['direita'], [], [682, 289], 1630, 490, 1.3],               // luzes da direita
   [['b3'], [], [307, 294], 1630, 572, 1.3],                    // luzes de baixo
-  [['meio'], [], [179, 244], 1360, 600, 1.0],                  // barra do câmbio
+  [['meio'], [], [179, 244], 1360, 604, .97],                  // barra do câmbio
 ];
 // a placa desenhada fica dentro de um <g> com a posição dela: as peças soltas (as setas) usam o mesmo deslocamento
 const base = document.querySelector('#painel>g').getAttribute('transform');
 document.getElementById('pedacos').innerHTML = PEDACOS.map(([jan, soltas, [x0, y0], x, y, s], i) =>
-  `<clipPath id="pc${i}">${jan.map(k => `<path d="${C[k]}"/>`).join('')}</clipPath>` +
-  `<g transform="translate(${x},${y}) scale(${s}) translate(${-x0},${-y0})"><g clip-path="url(#pc${i})"><use href="#painel"/></g>` +
+  `<mask id="pc${i}" maskUnits="userSpaceOnUse" x="-100" y="-50" width="1150" height="500">${jan.map(k => `<path d="${C[k]}" fill="#fff" stroke="#fff" stroke-width="8.4" stroke-linejoin="round"/>`).join('')}</mask>` +
+  `<g transform="translate(${x},${y}) scale(${s}) translate(${-x0},${-y0})"><g mask="url(#pc${i})"><use href="#painel"/></g>` +
   soltas.map(id => `<g transform="${base}"><use href="#${id}"/></g>`).join('') + '</g>').join('');
 Multimidia.build({
   target: document.getElementById('mm'), contato: 'Ingo Hoffmann',

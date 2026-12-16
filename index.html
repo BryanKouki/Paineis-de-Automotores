@@ -11,12 +11,14 @@
   #menu{min-height:100%;box-sizing:border-box;padding:28px 20px 40px;display:flex;flex-direction:column;align-items:center;gap:22px}
   h1{margin:0;font-size:26px;font-weight:600}
   #menu>p{margin:-14px 0 0;color:#9aa3ae}
-  #lista{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;width:100%;max-width:1180px}
+  .lista{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;width:100%;max-width:1180px}
   .carro{flex:1 1 320px;max-width:370px;background:#1d2228;border:1px solid #2e353e;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
   .logo{background:#fff;height:170px;box-sizing:border-box;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
   .logo img{max-width:86%;max-height:100%;min-height:0;object-fit:contain}
   .logo .versoes{display:flex;align-items:center;justify-content:center;gap:18px;max-width:100%}
   .logo .versoes img{max-width:none;min-width:0;height:34px}
+  .capa{display:block;width:100%;aspect-ratio:8/3;background:#000}
+  #menu h2.linha{font-size:20px;font-weight:600;margin-top:14px}
   .info{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
   h2{margin:0;font-size:18px}
   h2 small{font-size:12px;font-weight:400;color:#8b949e}
@@ -32,7 +34,12 @@
 <main id="menu">
   <h1>Painéis de Automotores</h1>
   <p>Escolha o painel e a versão.</p>
-  <div id="lista"></div>
+  <h2 class="linha">Réplicas</h2>
+  <div class="lista" id="lista"></div>
+  <h2 class="linha">Linha Kouki</h2>
+  <div class="lista" id="kouki"></div>
+  <h2 class="linha">Acceleracers</h2>
+  <div class="lista" id="acceleracers"></div>
 </main>
 <iframe id="tela" title="Painel escolhido" allow="gamepad" hidden></iframe>
 <button id="voltar" hidden>← Painéis</button>
@@ -52,16 +59,44 @@ const PAINEIS = [
   { nome: 'Chevrolet Vectra B CD Challenge', arquivo: 'Painel Vectra B CD Challenge', logos: ['vectra'], versoes: ['vectra-22-16v', 'challenge'],
     texto: 'Placa prateada do Vectra 2.2 16V: velocímetro até 260, visor de cristal líquido com parcial e total, 16 luzes-espia e iluminação âmbar.' },
   { nome: 'Chevrolet Vectra Elite', arquivo: 'Painel Vectra Elite', logos: ['vectra-elite'], versoes: ['elite', 'flexpower'], tipos: [1, 2],
-    texto: 'Aros cromados e mostradores pretos, no estilo de tela: conta-giros, velocímetro, temperatura, combustível e visor com parcial e total; iluminação âmbar.' },
+    texto: 'Aros prateados e mostradores cinza-escuros, no estilo de tela: conta-giros, velocímetro, temperatura, combustível e visor com parcial e total; iluminação âmbar.' },
   { nome: 'Corsa GT Spec', arquivo: 'Painel Corsa GT Spec', logos: ['corsa'], versoes: ['gt-spec'], tipos: [1, 2],
     texto: 'Corsa preparado com turbo de 1,3 bar: coroa de LEDs no conta-giros, shift light, telinhas de LCD com pressões, temperaturas, sonda e TPS, regulagem de pressão no botão KOUKI e som do turbo.' },
+  { nome: 'Nissan Silvia S15', arquivo: 'Painel Nissan Silvia S15', logos: ['silvia'], versoes: ['spec-s', 'spec-r'],
+    texto: 'Mostradores claros com aros cromados e números laranja à noite: velocímetro 0–180, conta-giros até 9 mil, combustível e temperatura no mesmo mostrador com as luzes em volta; visores com total, parcial e relógio. Spec S aspirado ou Spec R com o turbo de fábrica, à escolha nos controles.' },
 ];
 const TIPOS = [['', 'Painel original (com a carcaça)'], [' Dashboard', 'Dashboard (tela retangular)'], [' Dashboard com Multimidia', 'Dashboard com multimídia']];
 const $ = id => document.getElementById(id), img = (n, alt) => `<img src="logos/${n}.png" alt="${alt}">`;
 
-$('lista').innerHTML = PAINEIS.map((p, i) => `<section class="carro">
+$('lista').innerHTML = PAINEIS.map(p => `<section class="carro">
   <div class="logo">${p.logos.map(n => img(n, p.nome)).join('')}${p.versoes ? `<div class="versoes">${p.versoes.map(n => img(n, n)).join('')}</div>` : ''}</div>
   <div class="info"><h2>${p.nome} <small>v${VERSOES[p.arquivo]}</small></h2><p>${p.texto}</p>${TIPOS.filter((_, k) => !p.tipos || p.tipos.includes(k)).map(([fim, rotulo]) => `<button data-url="${p.arquivo}/${p.arquivo}${fim}.html">${rotulo}</button>`).join('')}</div>
+</section>`).join('');
+
+// painéis próprios (tela de 1280×480): pasta, imagem e os botões [página, rótulo]. As pastas são copiadas por Ferramentas/empacota.py
+const PROPRIOS = {
+  kouki: [
+    { nome: 'Kouki Berlinetta', pasta: 'Kouki/Berlinetta', capa: 'berlinetta', texto: 'Superesportivo de cinco mostradores, com o conta-giros amarelo no meio, turbo e pressões.', paginas: [['kouki-berlinetta', 'Abrir painel']] },
+    { nome: 'Kouki Cullinan', pasta: 'Kouki/Cullinan', capa: 'cullinan', texto: 'Carro de luxo: mostradores analógicos com o visor no meio e números grandes, para ler de longe.', paginas: [['kouki-cullinan', 'Abrir painel']] },
+    { nome: 'Kouki Autobahn', pasta: 'Kouki/Autobahn', capa: 'autobahn', texto: 'Turbo alemão, em duas versões: a de ponteiros e a de tela azul com dois mostradores.', paginas: [['kouki-autobahn', 'Analógico'], ['kouki-autobahn-digital', 'Digital']] },
+    { nome: 'Kouki Arc', pasta: 'Kouki/Arc', capa: 'arc', texto: 'Digital moderno, com o giro num arco que enche até 8 mil e a velocidade no meio. Motor sem turbo.', paginas: [['kouki-arc', 'Abrir painel']] },
+    { nome: 'Kouki Diesel', pasta: 'Kouki/Diesel', capa: 'diesel', texto: 'Picape a diesel com turbo, conta-giros até 5 mil: de ponteiros, com iluminação âmbar, ou digital.', paginas: [['kouki-diesel', 'Analógico'], ['kouki-diesel-digital', 'Digital']] },
+    { nome: 'Kouki Telemetry', pasta: 'Kouki/Telemetry', capa: 'telemetry', texto: 'Tudo à vista numa tela: giro, turbo, sonda, acelerador, pressões, temperaturas, bateria e luzes de troca.', paginas: [['kouki-telemetry', 'Abrir painel']] },
+    { nome: 'Kouki Cup', pasta: 'Kouki/Cup', capa: 'cup', texto: 'Carro de corrida: marcha grande, tempos de volta, pneus e luzes de troca que fecham das pontas para o meio.', paginas: [['kouki-cup', 'Abrir painel']] },
+    { nome: 'Kouki CS2', pasta: 'Kouki/CS2', capa: 'cs2', texto: 'Cristal líquido âmbar, com o giro em listras, velocidade e marcha em números grandes.', paginas: [['kouki-cs2', 'Abrir painel']] },
+    { nome: 'Kouki Offroad', pasta: 'Kouki/Offroad', capa: 'offroad-retro', texto: 'Jipe 4×4 a gasolina ou diesel, com inclinação e tração: o Retro, dos anos 90, e o Modern, em tela.', paginas: [['kouki-offroad', 'Retro'], ['kouki-offroad-moderno', 'Modern']] },
+    { nome: 'Kouki 125cc', pasta: 'Kouki/125cc', capa: '125cc', texto: 'Cara de moto popular, com lentes e miolo de ignição, e a velocidade na escala de um carro.', paginas: [['kouki-125cc', 'Abrir painel']] },
+    { nome: 'Kouki Pé-de-Boi', pasta: 'Kouki/Pe-de-Boi', capa: 'pe_de_boi', texto: 'O carro pelado: só velocímetro e um marcador de combustível gigante. Conta-giros é luxo.', paginas: [['kouki-pe-de-boi', 'Abrir painel']] },
+    { nome: 'Kouki Natal', pasta: 'Kouki/Natal', capa: 'natal', texto: 'Pisca-pisca em volta dos mostradores e uma árvore cuja estrela acende na hora de trocar de marcha.', paginas: [['kouki-natal', 'Abrir painel']] },
+  ],
+  acceleracers: [
+    { nome: 'Teku', pasta: 'Acceleracers', capa: 'teku', texto: 'O painel da equipe Teku: mostradores azuis, marcador de turbo e a luz do nitro.', paginas: [['teku', 'Abrir painel']] },
+    { nome: 'Metal Maniacs', pasta: 'Acceleracers', capa: 'metal-maniacs', texto: 'O painel da equipe Metal Maniacs: aros de metal, chamas na face e pressão do óleo, bateria e temperatura.', paginas: [['metal-maniacs', 'Abrir painel']] },
+  ],
+};
+for (const id in PROPRIOS) $(id).innerHTML = PROPRIOS[id].map(p => `<section class="carro">
+  <img class="capa" src="${encodeURI(p.pasta)}/capa_${p.capa}.webp" alt="" loading="lazy">
+  <div class="info"><h2>${p.nome} <small>v${VERSOES[p.pasta.split('/').pop()]}</small></h2><p>${p.texto}</p>${p.paginas.map(([arq, rotulo]) => `<button data-url="${p.pasta}/${arq}.html">${rotulo}</button>`).join('')}</div>
 </section>`).join('');
 
 // aberto pelo executável, o endereço traz a porta da ponte com a mídia do Windows (?ponte=...); ela é repassada aos painéis
@@ -73,7 +108,7 @@ if (ponte) {
 }
 // o painel abre num quadro por cima do menu; "← Painéis" volta
 const mostrar = url => { $('tela').src = url ? encodeURI(url) + (ponte ? '?ponte=' + ponte : '') : 'about:blank'; for (const id of ['tela', 'voltar']) $(id).hidden = !url; for (const id of ['menu', 'versao']) $(id).hidden = !!url; if (url) $('tela').focus(); }; // com um painel aberto vale a etiqueta de versão dele
-$('lista').onclick = e => { const b = e.target.closest('button'); if (b) mostrar(b.dataset.url); };
+$('menu').onclick = e => { const b = e.target.closest('button'); if (b) mostrar(b.dataset.url); };
 $('voltar').onclick = () => mostrar('');
 </script>
 </body>

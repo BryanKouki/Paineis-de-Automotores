@@ -102,43 +102,32 @@ const Vectra = (() => {
   // conta-giros e no velocímetro sai do outro lado do cubo o contrapeso, uma lingueta clara (0,42 do raio de largura, até 1,55 raio
   // do eixo); temperatura e combustível não têm. O ponteiro fica atrás da placa: o que passasse da janela some atrás dela
   const agulha = (id, [cx, cy, r], len, contrapeso, jan) => { const b = r * .15, p = r * .08, w = r * .21, L = r * 1.55;
-    return `<g clip-path="url(#vj_${jan})"><g transform="translate(${cx},${cy})"><g id="${id}">` +
+    return `<g clip-path="url(#vj_${jan})"><g class="cai" transform="translate(${cx},${cy})"><g id="${id}">` +
       (contrapeso ? `<rect class="contrapeso" x="${n1(-w)}" y="0" width="${n1(2 * w)}" height="${n1(L)}" rx="${n1(w * .25)}"/>` : '') +
-      `<path class="needle" d="M${n1(-p)},${n1(-len + p)}A${n1(p)},${n1(p)} 0 0 1 ${n1(p)},${n1(-len + p)}L${n1(b)},0L${n1(-b)},0Z"/></g></g></g>`; };
-  // cubo como na foto 24: cúpula cinza-escura, mais clara no alto à esquerda e escurecendo para a borda, com sombra no mostrador
-  const cubo = ([x, y, r]) => `<circle class="cubo" cx="${x}" cy="${y}" r="${n1(r)}" stroke-width="${n1(r * .05)}" filter="url(#vCuboSombra)"/>`;
-  // pino de zerar o parcial (foto 25): base redonda em relevo na placa, da cor dela, com um anel por dentro e o botão preto no meio,
-  // visto de frente
-  const pino = ([x, y, r], id) => `<g${id ? ` id="${id}" tabindex="0" role="button" aria-label="Zerar hodômetro parcial"` : ''}><circle class="pinoBase" cx="${x}" cy="${y}" r="${r}" stroke-width="${n1(r * .035)}" filter="url(#vRelevo)"/>` +
-    `<circle class="pinoAnel" cx="${x}" cy="${y}" r="${n1(r * .66)}" stroke-width="${n1(r * .04)}"/>` +
-    `<circle cx="${x}" cy="${y}" r="${n1(r * .42)}" fill="url(#vPino)"/><circle cx="${n1(x - r * .14)}" cy="${n1(y - r * .16)}" r="${n1(r * .12)}" fill="#6b6f74" opacity=".7"/></g>`;
+      `<path class="needle" d="M0,${n1(-len)}L${n1(p)},${n1(-len + p * 1.4)}L${n1(b)},0H${n1(-b)}L${n1(-p)},${n1(-len + p * 1.4)}Z"/>` + // por baixo, para não abrir fresta entre as faces
+      ['fe', 'fd'].map((k, i) => { const z = i ? 1 : -1; return `<path class="needle ${k}" d="M0,${n1(-len)}Q${n1(z * p)},${n1(-len)} ${n1(z * p)},${n1(-len + p * 1.4)}L${n1(z * b)},0H0Z"/>`; }).join('') + `</g></g></g>`; };
+  // cubo como nas fotos 23 e 24: disco cinza-escuro de borda serrilhada, por cima do ponteiro (cubo.webp, o mesmo nos quatro)
+  const cubo = ([x, y, r]) => `<circle class="cubo" cx="${x}" cy="${y}" r="${n1(r)}"/><image class="cuboImg" href="cubo.webp" x="${n1(x - r * 1.1)}" y="${n1(y - r * 1.1)}" width="${n1(r * 2.2)}" height="${n1(r * 2.2)}"/>`;
+  // pino de zerar o parcial (foto 25): base redonda em relevo na placa, da cor dela, com o botão preto no meio, visto de frente
+  const pino = ([x, y, r], id) => `<g${id ? ` id="${id}" tabindex="0" role="button" aria-label="Zerar hodômetro parcial"` : ''}><circle class="pinoBase" cx="${x}" cy="${y}" r="${r}"/>` +
+    `<circle cx="${x}" cy="${y}" r="${n1(r * .4)}" fill="url(#vPino)"/></g>`;
 
   const DEFS = `<defs>
-    <linearGradient id="vPlaca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c4c6c9"/><stop offset=".45" stop-color="#a6a9ac"/><stop offset="1" stop-color="#8c8f93"/></linearGradient>
-    <linearGradient id="vFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#303236"/><stop offset="1" stop-color="#2a2c2f"/></linearGradient>
-    <radialGradient id="vCubo" cx=".42" cy=".38" r=".66" fx=".38" fy=".32"><stop offset="0" stop-color="#75787c"/><stop offset=".5" stop-color="#4b4e52"/><stop offset=".88" stop-color="#2d2f32"/><stop offset="1" stop-color="#1e1f21"/></radialGradient>
-    <filter id="vCuboSombra" x="-40%" y="-40%" width="190%" height="190%"><feDropShadow dx="1.4" dy="2.2" stdDeviation="2" flood-color="#000" flood-opacity=".65"/></filter>
-    <radialGradient id="vPino" cx=".4" cy=".35"><stop offset="0" stop-color="#3b3d41"/><stop offset="1" stop-color="#121315"/></radialGradient>
-    <linearGradient id="vPinoBase" x1=".15" y1=".1" x2=".85" y2=".9"><stop offset="0" stop-color="#d3d5d7"/><stop offset=".55" stop-color="#a9acaf"/><stop offset="1" stop-color="#8a8d91"/></linearGradient>
-    <filter id="vRelevo" x="-30%" y="-30%" width="170%" height="170%"><feDropShadow dx="1" dy="1.8" stdDeviation="1.4" flood-color="#000" flood-opacity=".5"/></filter>
+    <radialGradient id="vPino" cx=".5" cy=".3"><stop offset="0" stop-color="#4a4f55"/><stop offset=".45" stop-color="#1c1f22"/><stop offset="1" stop-color="#08090a"/></radialGradient>
     ${['tach', 'spd', 'tf'].map(k => `<clipPath id="vj_${k}"><path d="${F[k]}"/></clipPath>`).join('')}
-    ${[['vSombra', 4, 3, 2.2, 1.2, false], ['vFundoP', 2.6, 2, 1.6, .8, true]].map(([id, dy, sd, dl, sl, fonte]) => `<filter id="${id}" x="-20%" y="-60%" width="140%" height="220%" color-interpolation-filters="sRGB">
+    <filter id="vSombra" x="-20%" y="-60%" width="140%" height="220%" color-interpolation-filters="sRGB">
       <feComponentTransfer in="SourceAlpha" result="fora"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
-      <feOffset in="fora" dy="${dy}"/><feGaussianBlur stdDeviation="${sd}" result="sb"/>
-      <feFlood flood-color="#000" flood-opacity=".75"/><feComposite in2="sb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="sombra"/>
-      <feOffset in="fora" dy="${-dl}"/><feGaussianBlur stdDeviation="${sl}" result="lb"/>
-      <feFlood flood-color="#dfe1e3" flood-opacity=".32"/><feComposite in2="lb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="labio"/>
-      <feMerge>${fonte ? '<feMergeNode in="SourceGraphic"/>' : ''}<feMergeNode in="sombra"/><feMergeNode in="labio"/></feMerge></filter>`).join('')}
+      <feOffset in="fora" dy="4"/><feGaussianBlur stdDeviation="3" result="sb"/>
+      <feFlood flood-color="#000" flood-opacity=".5"/><feComposite in2="sb" operator="in"/><feComposite in2="SourceAlpha" operator="in"/></filter>
   </defs>`;
 
-  // placa prateada; janelas, barras, visor, setas e pinos rebaixados nela (sombra da borda de cima, lábio claro na de baixo),
-  // sem contorno desenhado em volta
+  // gabarito da imagem renderizada (fundo*.webp): placa prateada; janelas, barras, visor e setas rebaixados nela, pinos em relevo
   const placa = () => `<path class="placa" d="${F.placa}"/>` +
     ['tach', 'spd', 'tf'].map(k => `<path class="face" d="${F[k]}"/>`).join('') +
-    ['meio', 'b1', 'b2', 'b3', 'velmax', 'direita'].map(k => `<path class="barra" d="${F[k]}" filter="url(#vFundoP)"/>`).join('') +
-    `<path class="barra" d="${F.lcdFora}" filter="url(#vFundoP)"/><path class="lcd" d="${F.lcd}" filter="url(#vFundoP)"/>` + lampada('setaE', seta(-1)) + lampada('setaD', seta(1)) +
+    ['meio', 'b1', 'b2', 'b3', 'velmax', 'direita'].map(k => `<path class="barra" d="${F[k]}"/>`).join('') +
+    `<path class="barra" d="${F.lcdFora}"/><path class="lcd" d="${F.lcd}"/>` + lampada('setaE', seta(-1)) + lampada('setaD', seta(1)) +
     pino(M.pinos[0], 'knob') + pino(M.pinos[1]) +
-    // a sombra da borda de cima e o lábio de baixo das janelas dos mostradores vão por cima da escala: ela está no fundo do rebaixo
+    // a sombra da borda de cima das janelas dos mostradores vai por cima da escala: ela está no fundo do rebaixo
     marcas() + ['tach', 'spd', 'tf'].map(k => `<path class="sombra" d="${F[k]}" filter="url(#vSombra)"/>`).join('') + LUZES.map(luz).join('') + velmax() +
     `<g id="visor"></g>` +
     [['nRpm', 'tach', 'tach'], ['nVel', 'spd', 'spd'], ['nTemp', 'temp', 'tf'], ['nComb', 'fuel', 'tf']].map(([id, k, jan]) => agulha(id, E[k].cubo, E[k].agulha, E[k].contrapeso, jan)).join('') +
@@ -169,12 +158,13 @@ const Vectra = (() => {
 
   /**
    * Desenha o painel dentro de `target` (um <g> do SVG) e liga os controles em #ctl.
+   * fundo: [imagem com as peças renderizadas, x, y, largura, altura] (padrão: o viewBox da página); ver Vectra B CD Challenge/scripts/material.py
    * place: [x, y, escala] = onde fica o meio da placa (padrão: as unidades do painel)
    */
-  function build({ target, place }) {
-    const root = target.ownerSVGElement, [x, y, s] = place || [...ORIGEM, 1];
+  function build({ target, place, fundo }) {
+    const root = target.ownerSVGElement, v = root.viewBox.baseVal, [img, ix = v.x, iy = v.y, iw = v.width, ih = v.height] = fundo, [x, y, s] = place || [...ORIGEM, 1];
     root.insertAdjacentHTML('afterbegin', DEFS);
-    target.innerHTML = `<g transform="translate(${x},${y}) scale(${s}) translate(${-ORIGEM[0]},${-ORIGEM[1]})">${placa()}</g>`;
+    target.innerHTML = `<image class="fundo" href="${img}" x="${ix}" y="${iy}" width="${iw}" height="${ih}"/><g transform="translate(${x},${y}) scale(${s}) translate(${-ORIGEM[0]},${-ORIGEM[1]})">${placa()}</g>`;
 
     // ---- controles ----
     $('ctl').innerHTML = CONTROLS;
@@ -192,9 +182,9 @@ const Vectra = (() => {
     alerta.onclick = () => alerta.set(alerta.getAttribute('aria-pressed') !== 'true');
     $('todas').before(alerta);
     $('todas').onclick = () => { const on = lightBtns.some(b => b.getAttribute('aria-pressed') === 'false'); lightBtns.forEach(b => b.set(on)); };
-    $('luz').onclick = () => { const on = root.classList.toggle('lit'); document.body.classList.toggle('lit', on); $('luz').setAttribute('aria-pressed', on); };
+    $('luz').onclick = () => { const on = root.classList.toggle('lit'); target.classList.toggle('lit', on); /* no grupo também: o <use> da tela com multimídia só enxerga as classes de dentro dele */ document.body.classList.toggle('lit', on); $('luz').setAttribute('aria-pressed', on); };
 
-    const rot = (id, a) => $(id).style.transform = `rotate(${a}deg)`;
+    const rot = (id, a) => { const e = $(id).style, l = Math.sin((a + 25) * RAD); e.transform = `rotate(${a}deg)`; e.setProperty('--fe', 50 + 50 * l + '%'); e.setProperty('--fd', 50 - 50 * l + '%'); };
     let reserva = null; // a luz da reserva acompanha o nível só quando ele entra ou sai da reserva; entre uma coisa e outra, o botão manda
     const upd = () => {
       rot('nRpm', rpmA(+$('rpm').value)); rot('nVel', velA(+$('vel').value));
@@ -220,6 +210,7 @@ const Vectra = (() => {
       if (agora !== mostrado) { mostrado = agora; $('visor').innerHTML = visor(Math.floor(trip * 10) / 10, odo); }
       requestAnimationFrame(frame);
     })(last);
+    if (typeof Controle !== 'undefined') Controle.hodometro(() => odo, k => odo = k);
     if (typeof Controle !== 'undefined') Controle.ligar(VEICULO); // teclado e controle, se o controle.js estiver junto
   }
 

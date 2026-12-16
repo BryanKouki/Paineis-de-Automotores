@@ -1,5 +1,67 @@
 # Changelog
 
+## 1.5
+
+### Novo
+
+- **Linha Kouki: 12 painéis próprios.** São desenhos do projeto, não cópias de um carro, em tela cheia no formato 1280×480 e com os textos em inglês:
+  - **Berlinetta:** superesportivo de cinco mostradores, com o conta-giros amarelo no meio até 9 mil rpm e o velocímetro até 320 km/h, turbo, temperatura e pressão do óleo, água e combustível.
+  - **Cullinan:** carro de luxo, com dois mostradores grandes e um visor no meio com marcha, velocidade, óleo e bateria.
+  - **Autobahn:** turbo alemão, em duas versões: a de ponteiros, com um visor no meio, e a digital, de tela azul com dois mostradores.
+  - **Arc:** digital, com o giro num arco que enche até 8 mil rpm, a velocidade no meio e quatro medidores em volta.
+  - **Diesel:** picape a diesel com turbo e conta-giros até 5 mil rpm, em duas versões: a de ponteiros, com iluminação âmbar, e a digital.
+  - **Telemetry:** 16 medidas na mesma tela (turbo, sonda, acelerador, pressões, temperaturas, bateria), com o giro em barra e luzes de troca.
+  - **Cup:** carro de corrida, com a marcha grande, cronômetro de volta, pressão dos pneus e luzes de troca que fecham das pontas para o meio.
+  - **CS2:** cristal líquido âmbar, com o giro numa faixa de listras e a velocidade e a marcha em números grandes.
+  - **Offroad:** jipe 4×4 a gasolina ou a diesel, com a inclinação do carro e a tração, em duas versões: Retro, de ponteiros, e Modern, em tela.
+  - **125cc:** cara de moto popular, com as lentes NEUTRAL, TURN e HI-BEAM, o combustível em leque e a velocidade na escala de um carro, sem conta-giros.
+  - **Pé-de-Boi:** o carro pelado, só com o velocímetro e um marcador de combustível do mesmo tamanho.
+  - **Natal:** pisca-pisca em volta dos mostradores e uma árvore cuja estrela acende na hora de trocar de marcha.
+- **Acceleracers: Teku e Metal Maniacs.** Dois painéis de fã das equipes da série Hot Wheels AcceleRacers: o Teku, azul, com marcador de turbo e a luz do nitro; o Metal Maniacs, com aros de metal, chamas na face, pressão do óleo, voltímetro e temperatura.
+- **Os painéis novos também se dirigem**, pelo teclado, controle ou volante, como as réplicas: ignição e partida, marchas, setas, faróis, consumo e som. Cada um é ligado a um carro inventado com a cara dele (do popular ao superesportivo, da picape a diesel ao carro de corrida). Turbo, pressão e temperatura do óleo, água e bateria acompanham o motor, e o farol acende a face dos mostradores. Mexer num controle com o mouse devolve o comando aos controles.
+- **Câmbio automático.** No Vectra Elite, no Kouki Cullinan e no Kouki Offroad Modern as marchas trocam sozinhas: cedo com o pé leve, perto do limite de giro com o pé no fundo, e reduzindo ao pisar ou frear. No canto da janela aparece P, R, N ou D. Subir marcha (E ou ✕) põe em D; descer marcha (Q ou □) põe em N e, de novo, em P; a ré (R ou △) e o P só entram com o carro parado. No Offroad Modern os botões P, R, N e D do painel também valem.
+- **Câmbio em H do volante.** A alavanca engata direto a marcha em que está, e no meio fica o neutro. No Logitech G29 a alavanca (Driving Force Shifter) e as borboletas já saem ligadas; em outros câmbios, cada posição é ligada na lista de comandos. Se o giro fosse passar do limite, ou na ré andando, a marcha não entra: aparece "A marcha não entra" e o carro fica em neutro até dar. Nos automáticos, qualquer marcha da alavanca põe em D, o meio é N e a ré é R.
+- **Quilometragem à sua escolha.** O campo "Quilometragem", ao lado de "Tempo", muda o hodômetro total do painel. O valor fica gravado no navegador, um para cada painel, e continua contando de onde parou na próxima vez que ele for aberto. Aparece em todos os painéis que mostram a quilometragem total (o Cup, o CS2 e os Acceleracers não mostram).
+- **Seletor em seções:** Réplicas, Linha Kouki e Acceleracers, com uma imagem de cada painel novo.
+- **Nissan Silvia S15 (Spec S e Spec R).** Painel novo nas três versões: original com a carcaça (capa preta com a lente, placa prateada com o degrau embaixo e os bolsões escuros dos lados, engates e abas de fixação), com as peças renderizadas com o material das fotos, Dashboard e Dashboard com multimídia. Desenhado das medidas tiradas das fotos do painel (endireitadas pelos aros dos mostradores e cruzadas entre si) e conferido devolvendo o desenho para cima da foto: velocímetro 0–180 e conta-giros 0–9 (x1000) com as escalas do original, que são mais apertadas no começo (0 a 3 mil rpm e 0 a 20 km/h); faixa vermelha de 7.200 a 8.900 rpm com o traço do 8 cortando a faixa; combustível e temperatura no mesmo mostrador, cada um com o seu eixo, e as 6 luzes em volta (ABS, freio, bateria, óleo, injeção e reserva); 6 luzes nos casulos cromados de cima (porta, setas, cinto, farol alto e AIR BAG); ponteiros como os do carro, lâmina vermelha até a borda, capa preta com contrapeso e parados no pino antes do zero.
+- **Iluminação do Silvia.** Como no carro à noite: a face fica cinza, e acendem em laranja os números, os traços e tudo o que é impresso nela; os ponteiros brilham vermelho-alaranjado e os visores ficam lilás claro.
+- **Visores do Silvia.** No velocímetro, total e parcial (o botão entre o velocímetro e o conta-giros troca um pelo outro; segurado por um segundo, zera o parcial); no conta-giros, o relógio, com a hora do computador.
+- **Spec S e Spec R na simulação**, à escolha em "Versão" nos controles (fica gravada no navegador). Spec S: SR20DE aspirado de 165 cv e 19,6 kgfm, câmbio de 5 marchas, 1.240 kg, pneus 195/55 R15, corte a 7.400 rpm. Spec R: SR20DET de 250 cv e 28 kgfm com o turbo de fábrica (0,8 bar, enche a partir de 2.800 rpm e fica cheio a 4.000), câmbio de 6 marchas, 1.250 kg, pneus 215/45 R17, corte a 7.500 rpm. Os dois com tração traseira e tanque de 65 L. Na ignição acendem bateria, óleo e injeção até o motor pegar, e ABS e airbag fazem o teste; a reserva acende sozinha abaixo de uns 8 litros. Na multimídia o velocímetro fica à esquerda e o conta-giros à direita, como no carro, e a mensagem é do piloto Keiichi Tsuchiya.
+- **Turbo de fábrica no Spec R**, diferente do GT Spec: pressão fixa, sem regulador nem quebra do motor; o assobio da turbina é mais baixo e mais grave, e a válvula de alívio recircula o ar, então ao tirar o pé se ouve só um sopro curto, sem o piado. A engrenagem de ajuste do som da válvula continua lá, e "Som original" volta a esse som de fábrica.
+- **Som do Silvia**, gravado no Engine Simulator com um motor montado para cada versão (`motores/silvia_sr20de.mr` e `motores/silvia_sr20det.mr`); no Spec R o turbo é sintetizado por cima.
+- **Logos do Silvia** no menu: o emblema "Silvia" e os emblemas spec S e spec R.
+
+### Mudanças
+
+- **Réplicas com o material do painel de verdade.** Faces, aros, janelas, visores, placas e carcaças das réplicas (o Corsa GT Spec mudou à parte, abaixo) deixaram de ser desenho chapado: cada peça agora tem relevo, e a sombra, a quina clara e o brilho saem da luz batendo nela, com a cor e o acabamento tirados das fotos de cada painel (acetato impresso liso e fosco, plástico texturizado, plástico preto brilhante, cromado só onde o original tem). Os ponteiros ganharam volume, e a sombra deles cai sempre para baixo. Vale de dia e com a iluminação acesa, nas três versões. Escalas, números, luzes e funcionamento continuam os mesmos, com os acertos abaixo, conferidos lado a lado com as fotos:
+  - **Corsa:** mostradores nivelados e simétricos (a foto que serviu de medida era um pouco torta); a carcaça tem a borda da lente e as travas de cima.
+  - **Astra:** traços mais curtos e números no tamanho do original, sem encostar neles; corte de baixo dos mostradores, janela do meio com os cantos arredondados e contorno da carcaça sem ondulações; símbolos do motor frio, da anomalia e do indicador de troca de marcha refeitos da imagem de referência.
+  - **Kadett:** mostradores nivelados e na mesma altura; disco do eixo embaixo do ponteiro; blocos da faixa vermelha e traços brancos nas medidas da foto; a janela do meio, com temperatura e combustível, é uma só, com a fresta no centro; a carcaça tem as orelhas com parafuso, a etiqueta e as emendas da chapa.
+  - **Vectra B:** placa prateada fosca com as janelas fundas, capa serrilhada nos ponteiros, base dos pinos em relevo e visor escuro quando apagado; a vírgula do parcial não encosta mais no algarismo.
+  - **Vectra Elite:** parede inclinada entre o aro e a face, ponteiro vermelho por cima do disco do eixo, com a ponta de trás preta, e blocos cinza separados entre os traços.
+  - **CG 125:** aro de plástico preto brilhante com o assento da lente, ponteiro inteiro por cima do disco do eixo, parafusos maiores, algarismos do hodômetro no tamanho da foto (o último, preto no tambor branco) e lentes um pouco mais estreitas.
+- **Vectra Elite:** na simulação ele tinha câmbio manual de 5 marchas; agora é automático de 4, como na ficha técnica do 2.4.
+- **Corsa GT Spec redesenhado.** Agora é uma peça só: os três mostradores dividem o mesmo colar, e as telinhas soltas viraram dois visores de LCD que acompanham a curva dos mostradores, com as luzes em duas réguas fumês embaixo e as setas em cima, no meio. A rotação e o turbo ficam num visor dentro do conta-giros, e a velocidade e os hodômetros num igual dentro do velocímetro. Vale para a Dashboard e para a Dashboard com multimídia.
+- **LEDs do conta-giros do GT Spec:** a coroa segue o giro e liga e desliga no botão "LEDs do conta-giros". O painel abre com ela desligada: os LEDs ficam apagados, mas dá para vê-los.
+- **Corsa GT Spec:** a partir de 100 mil km o total aparece sem a casa decimal, para não encostar na palavra TOTAL.
+- **Corsa:** a luz das setas agora é verde, medida na foto da lente acesa; era verde-água. O mesmo no GT Spec.
+- **Corsa, Astra e Corsa GT Spec:** o farol alto e a engrenagem das luzes de câmbio e de eletrônica seguem a tabela de símbolos de painel usada no Kadett, com os cinco fachos e a lente de fundo curvo.
+- **Som sem cliques:** o `motores/montar.py` agora tira da gravação os degraus que o Engine Simulator solta quando atrasa (cada um soava como um clique), refaz os picos que ele corta (topos retos, que soam ásperos) e descarta os laços cuja emenda não fecha (batiam a cada volta). Os sons dos outros painéis continuam os de antes; para limpá-los é só rodar o `montar.py` de novo numa gravação deles.
+- **Turbo por veículo:** o volume e o tom do assobio e o som de fábrica da válvula de alívio agora podem ser de cada carro (`turbo.assobio`, `turbo.tom` e `turbo.alivio` no `controle.js`). O GT Spec continua igual.
+- **Marcadores do Kadett alinhados:** temperatura e combustível (e, na versão completa, voltímetro e óleo) agora são espelhados, com as cinco marcas e os símbolos na mesma altura dos dois lados, como na foto do painel verdadeiro. As marcas amarelas viraram cunhas, e os ponteiros pequenos ficaram mais curtos e param no meio das marcas.
+
+### Observações
+
+- Os carros da linha Kouki e dos Acceleracers são inventados: potência, peso, câmbio e pneus são valores típicos de cada tipo de carro. O som é o dos motores já gravados para as réplicas, o mais parecido com cada um.
+- Nos painéis novos as letras vêm do Google Fonts; sem internet, aparecem com as fontes do computador.
+- Na linha Kouki e nos Acceleracers há só a versão em tela, sem carcaça e sem multimídia.
+- Os desenhos da árvore, dos presentes, do azevinho e das luzes do Kouki Natal vêm do [Vecteezy](https://www.vecteezy.com) (Vecteezy.com). Hot Wheels AcceleRacers, Teku e Metal Maniacs são da Mattel; projeto de fã, sem vínculo.
+- As relações do câmbio automático e do diferencial do Vectra Elite são estimadas; não foram conferidas em manual.
+- As relações de câmbio e de diferencial do Silvia são as que se costuma citar para cada versão; não foram conferidas em manual.
+- A luz de porta aberta do Silvia usa o símbolo do Vectra (porta vista de lado); no painel do S15 é um carro visto de cima com as portas abertas.
+- O lado direito da carcaça do Silvia é o esquerdo espelhado.
+- O emblema spec R do menu foi montado com o "spec." do emblema spec S (em prata) e o R vermelho da foto do emblema spec R: na foto, as letras cromadas se confundem com o fundo branco.
+
 ## 1.4
 
 ### Novo

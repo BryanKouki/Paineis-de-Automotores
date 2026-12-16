@@ -22,11 +22,11 @@
 <script src="corsa.js"></script>
 <script>
 // mesma disposição do painel original, ampliada 1,5x e centralizada na tela
-const M = (x, y) => [(x - 606) * 1.5 + 960, (y - 296) * 1.5 + 360];
+const M = (x, y) => [(x - 610) * 1.5 + 960, (y - 290) * 1.5 + 360];
 Corsa.build({
   target: document.getElementById('painel'),
-  ring: .35,
-  place: Object.fromEntries(Object.entries(Corsa.G).map(([k, g]) => [k, [...M(g.cx, g.cy), 1.5]])),
+  fundo: 'fundo_dashboard.webp',
+  place: Object.fromEntries(Object.entries(Corsa.ORIGEM).map(([k, [x, y, e]]) => [k, [...M(x, y), e * 1.5]])),
   slots: Corsa.SLOTS.map(([x, y, w, h, ids]) => [...M(x, y), w * 1.5, h * 1.5, ids]),
 });
 </script>

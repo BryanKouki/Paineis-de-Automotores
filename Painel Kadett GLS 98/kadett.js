@@ -7,19 +7,23 @@ const Kadett = (() => {
 
   // Ângulos em graus, 0 = para cima, horário positivo. Centros achados pelo cruzamento das retas dos traços, na foto.
   // Mostrador redondo cortado reto embaixo (CORTE abaixo do centro), onde passa a faixa das luzes.
-  const SPD = { cx: 317.2, cy: 276.5, r: 143 }, TACH = { cx: 887.6, cy: 280.2, r: 143 }, CORTE = 108;
+  const SPD = { cx: 317.2, cy: 278.3, r: 143 }, TACH = { cx: 887.6, cy: 278.3, r: 143 }, CORTE = 108, MEIO = 602.4; // a foto estava 0,4° torta: nivelado e espelhado em volta do MEIO
   // escalas medidas na foto: 12,55° a cada 10 km/h com o 120 no alto; 35,6° a cada 1.000 rpm, simétrico
   // abaixo de 20 o ponteiro descansa no batente; desbloqueado, segue além do 220 até encostar por trás no batente
   const velAngle = v => Math.min(233, Math.max(-127, (v - 120) * 1.2557));
   const rpmAngle = rpm => -124.6 + rpm / 1000 * 35.6;
-  // miolo central: coluna de x 525 a 682 (meio em 603,5); quadro de cima (y 130 a 265) e de baixo (290 a 422).
+  // miolo central: coluna de x 524 a 681 (meio em 602,4); quadro de cima (y 130 a 265) e de baixo (290 a 422).
   // Os mostradores do miolo giram em volta de eixos escondidos fora do quadro: à esquerda os da esquerda, à direita os da direita
-  const COL = { x0: 525, x1: 682, meio: 603.5, topo: [130, 265], baixo: [290, 422] };
-  const EIXO = { esq: 494, dir: 713, topo: 197.5, baixo: 348 }, RM = 83; // RM = raio das marcas
-  const tempAngle = t => 120 - (Math.min(130, Math.max(50, t)) - 50) / 80 * 56;   // frio embaixo (azul), quente em cima
-  const combAngle = f => -122 + Math.min(1, Math.max(0, f)) * 64;                  // vazio embaixo (reserva), cheio em cima
-  const voltAngle = v => 122 - (Math.min(16, Math.max(10, v)) - 10) / 6 * 60;       // 10 V embaixo, 16 V em cima
-  const oleoAngle = b => -62 - Math.min(5, Math.max(0, b)) / 5 * 60;                // 0 bar em cima, 5 bar embaixo
+  const COL = { x0: 523.9, x1: 680.9, meio: MEIO, topo: [130, 265], baixo: [290, 422] };
+  const EIXO = { esq: 492.9, dir: 711.9, topo: 197.5, baixo: 354 }, RM = 83; // RM = raio do meio das marcas
+  // os dois lados são espelhados: cinco marcas a 0, 15,1 e 30,2 graus da horizontal (medido na foto do verdadeiro); as das pontas são os fins da
+  // escala. f = 0 embaixo, 1 em cima; o lado direito é o mesmo ângulo com sinal trocado
+  const ABRE = 30.2, lado = f => 90 + ABRE * (1 - 2 * Math.min(1, Math.max(0, f)));
+  const tempAngle = t => lado((t - 50) / 80);    // frio embaixo, quente em cima
+  const combAngle = f => -lado(f);               // vazio embaixo (reserva), cheio em cima
+  const voltAngle = v => lado((v - 10) / 6);     // 10 V embaixo, 16 V em cima
+  const oleoAngle = b => -lado(1 - b / 5);       // 0 bar em cima, 5 bar embaixo
+  console.assert(tempAngle(90) === 90 && combAngle(.5) === -90 && Math.abs(tempAngle(130) + combAngle(1)) < 1e-9 && Math.abs(voltAngle(16) + oleoAngle(0)) < 1e-9, 'marcadores espelhados');
   console.assert(Math.abs(velAngle(220) - 125.57) < .01 && velAngle(0) === -127 && Math.abs(rpmAngle(7000) - 124.6) < 1e-9, 'escalas');
   const TANQUE = 60, RESERVA = 7; // litros
 
@@ -31,7 +35,7 @@ const Kadett = (() => {
   const bloco = (cx, cy, a, r, w, h, cls) => { const [x, y] = P(cx, cy, r, a); return `<rect class="${cls}" x="${n1(x - w / 2)}" y="${n1(y - h / 2)}" width="${w}" height="${h}" rx="1" transform="rotate(${n1(a)} ${x} ${y})"/>`; };
 
   // ---- mostradores grandes ----
-  const T_IN = 118, T_OUT = 140, T_MEIO = 128; // traço grande (colorido, em cunha) de 118 a 140; traço pequeno (branco) de 128 a 140
+  const T_IN = 118, T_OUT = 140, T_MEIO = 125.5; // traço grande (colorido, em cunha) de 118 a 140; traço pequeno (branco) de 125,5 a 140
   // números: no máximo a 104 do centro, na direção do traço, recuados o necessário para a caixa do número ficar a 4 px do começo
   // do traço (Arial a 22 px: 12,2 px por algarismo, 15,8 px de altura)
   const num = (g, a, txt) => {
@@ -39,12 +43,16 @@ const Kadett = (() => {
     return text(...P(g.cx, g.cy, Math.min(104, T_IN - 4 - (s * w + c * 15.8) / 2), a), txt);
   };
   // traço grande do painel verdadeiro: cunha amarela, fina por dentro e larga por fora
-  const cunha = (g, a, cls) => { const f = (r, w) => [P(g.cx, g.cy, r, a - w / r / RAD / 2), P(g.cx, g.cy, r, a + w / r / RAD / 2)];
-    const [[x1, y1], [x2, y2]] = f(T_IN, 2.6), [[x3, y3], [x4, y4]] = f(T_OUT, 7); return `<path class="${cls}" d="M${x1},${y1}L${x3},${y3}L${x4},${y4}L${x2},${y2}Z"/>`; };
+  const cunha = (g, a, cls, r0 = T_IN, r1 = T_OUT, w0 = 3.2, w1 = 8.2) => { const f = (r, w) => [P(g.cx, g.cy, r, a - w / r / RAD / 2), P(g.cx, g.cy, r, a + w / r / RAD / 2)];
+    const [[x1, y1], [x2, y2]] = f(r0, w0), [[x3, y3], [x4, y4]] = f(r1, w1); return `<path class="${cls}" d="M${x1},${y1}L${x3},${y3}L${x4},${y4}L${x2},${y2}Z"/>`; };
   const face = g => `<path class="face" d="M${n1(g.cx - Math.sqrt(g.r ** 2 - CORTE ** 2))},${g.cy + CORTE}A${g.r},${g.r} 0 1 1 ${n1(g.cx + Math.sqrt(g.r ** 2 - CORTE ** 2))},${g.cy + CORTE}Z"/>`;
+  const borda = g => `<g transform="translate(${g.cx},${g.cy})">${face({ cx: 0, cy: 0, r: g.r }).replace('face', 'borda')}</g>`; // sombra da borda de cima sobre as marcas impressas
   const furos = g => [-57, 56].map(dx => `<circle class="furo" cx="${n1(g.cx + dx)}" cy="${n1(g.cy + 2)}" r="4.5"/>`).join('');
-  // ponteiro claro e fino, com um toco além do eixo; o cubo redondo fica por cima
-  const ponteiro = (id, g, len, cubo) => `<g transform="translate(${g.cx},${g.cy})"><path id="${id}" class="needle" d="M-1.6,${-len}L1.6,${-len}L3.2,0L3,19L-3,19L-3.2,0Z"/><circle class="cubo" r="${cubo}"/></g>`;
+  // ponteiro como nas fotos: barra laranja grossa de lombo redondo, mais fina na ponta, que passa por cima do cubo e termina arredondada.
+  // Duas faces e o lombo: o claro de cada face depende do ângulo (rot); a sombra fica fora do grupo que gira e cai sempre para baixo
+  const barra = (a, b, y0, y1, fim) => { const f = s => `M0,${y0}L${s * a},${y0 + a * .8}L${s * b},${y1 - (fim ? b : 0)}${fim ? `Q${s * b},${y1} 0,${y1}` : `L0,${y1}`}Z`;
+    return `<path class="fe" d="${f(-1)}"/><path class="fd" d="${f(1)}"/><path class="fm" d="M${-a * .35},${y0 + a}L${a * .35},${y0 + a}L${b * .35},${y1 - b * .6}L${-b * .35},${y1 - b * .6}Z"/>`; };
+  const ponteiro = (id, g, len, cubo) => `<g transform="translate(${g.cx},${g.cy})"><circle class="cubo" r="${cubo}"/><g class="sombra"><g id="${id}" class="needle">${barra(2.3, 4.6, -len, 26, true)}</g></g></g>`;
 
   // ---- hodômetro de tambores (algarismos brancos em fundo preto; o décimo do parcial em tambor claro) ----
   function drum(id, cx, cy, n, W, H, tenth) {
@@ -52,9 +60,9 @@ const Kadett = (() => {
     for (let i = 0; i < n; i++) {
       s += `<svg x="${n1(cx - n * W / 2 + i * W)}" y="${n1(cy - H / 2)}" width="${W}" height="${H}"${tenth && i === n - 1 ? ' class="tenth"' : ''}>${tenth && i === n - 1 ? `<rect x="2" width="${W - 4}" height="${H}"/>` : ''}<g class="strip">`;
       for (let k = 0; k <= 10; k++) s += `<text x="${W / 2}" y="${n1(H / 2 + 5.4 - k * H)}">${k % 10}</text>`; // próximo algarismo acima: gira para baixo
-      s += '</g></svg>';
+      s += `</g><path class="vao" d="M0,0V${H}M${W},0V${H}"/></svg>`;
     }
-    return s + '</g>';
+    return s + `<rect x="${n1(cx - n * W / 2)}" y="${n1(cy - H / 2)}" width="${n * W}" height="${H}" fill="url(#rolo)"/></g>`; // curvatura do tambor
   }
   // posição (0..10) do tambor i (0 = menos significativo): o último gira contínuo, os outros só na virada do de baixo
   function drumPos(value, i) {
@@ -69,7 +77,7 @@ const Kadett = (() => {
   }
 
   // ---- luzes-espia: id -> [rótulo, cor, símbolo] ----
-  // símbolos decalcados por programa da tabela de símbolos que o Bryan mandou (iguais aos do painel), centrados na origem
+  // símbolos decalcados por programa de uma tabela de símbolos iguais aos do painel, centrados na origem
   const SIMB = {
     alto: 'M-0.5,-8.7L-1.5,-8.6L-2.0,-8.3L-2.2,-7.4L-2.5,-6.9L-3.0,-4.4L-3.3,-0.9L-3.0,3.7L-2.6,5.5L-2.5,6.6L-1.9,8.3L-1.7,8.6L-1.2,8.7L3.2,8.6L5.5,8.2L6.9,7.7L7.6,7.3L8.2,7.1L9.9,5.7L10.6,4.9L10.9,4.7L11.4,3.8L11.8,3.4L12.2,2.4L12.5,0.8L12.6,-0.4L12.3,-2.3L12.0,-2.8L11.9,-3.4L11.5,-3.8L11.4,-4.2L10.8,-5.0L9.0,-6.7L8.6,-6.8L8.2,-7.2L7.6,-7.4L6.2,-8.1L4.6,-8.4L4.0,-8.6ZM-12.4,-7.8L-12.6,-7.7L-12.7,-7.4L-12.7,-6.1L-12.5,-5.8L-12.2,-5.7L-7.9,-5.8L-4.8,-5.8L-4.3,-6.1L-4.1,-7.1L-3.8,-7.6L-4.0,-7.8L-4.4,-7.9ZM0.4,-6.2L-0.0,-6.1L-0.4,-5.4L-0.9,-2.6L-1.1,-0.6L-1.0,1.6L-0.9,3.1L-0.3,5.9L0.0,6.2L0.2,6.3L2.9,6.3L4.1,6.1L4.6,5.8L5.4,5.7L6.4,5.2L7.8,4.2L8.8,3.2L9.3,2.4L9.7,1.1L9.9,-0.1L9.4,-2.2L8.8,-3.2L8.2,-3.9L6.6,-5.1L5.6,-5.6L4.1,-6.1L3.2,-6.2ZM-12.4,-4.7L-12.7,-4.4L-12.6,-2.7L-12.6,-2.4L-12.2,-2.3L-8.0,-2.4L-5.4,-2.3L-5.1,-2.4L-4.7,-3.1L-4.6,-4.4L-4.8,-4.6L-5.0,-4.7ZM-7.6,-0.9L-12.4,-0.9L-12.6,-0.7L-12.7,-0.4L-12.6,1.1L-12.4,1.3L-12.0,1.3L-5.2,1.3L-5.0,0.9L-4.9,-0.2L-5.0,-0.6L-5.2,-0.9L-6.8,-0.9L-7.2,-1.0ZM-12.4,2.8L-12.6,3.2L-12.6,4.4L-12.5,4.9L-12.2,5.1L-11.5,5.0L-5.9,4.9L-5.0,5.1L-4.8,5.0L-4.6,4.7L-4.7,3.2L-4.9,2.9L-5.2,2.7ZM-12.4,6.2L-12.6,6.6L-12.6,7.8L-12.5,8.2L-12.2,8.4L-4.4,8.4L-4.0,8.3L-3.8,8.1L-4.1,6.5L-4.2,6.3L-4.5,6.2L-5.2,6.1Z',
     seta: 'M-5.5,-5.3L-6.0,-5.1L-6.9,-4.4L-8.1,-3.6L-8.5,-3.3L-9.0,-3.0L-12.1,-0.8L-12.6,-0.5L-13.0,0.0L-12.9,0.2L-12.1,0.7L-10.8,1.7L-10.3,1.9L-10.0,2.2L-5.5,5.2L-5.3,5.1L-5.2,4.9L-5.2,3.2L-5.0,2.9L-1.5,2.9L-1.0,2.6L-0.8,2.0L-0.9,-2.4L-1.0,-2.8L-1.2,-3.0L-1.5,-3.1L-5.0,-3.2L-5.2,-3.4L-5.2,-3.6L-5.2,-5.0L-5.4,-5.2ZM5.5,-5.3L5.1,-5.0L5.1,-3.5L4.9,-3.2L4.5,-3.1L1.2,-3.1L1.0,-3.0L0.9,-2.4L0.9,2.6L1.1,2.8L1.6,3.0L4.7,3.0L5.1,3.5L5.1,4.6L5.2,4.9L5.5,5.1L8.0,3.4L8.5,3.1L9.7,2.2L10.0,2.0L12.1,0.6L12.8,0.1L12.9,-0.1L12.8,-0.5L12.6,-0.6L11.5,-1.3L11.1,-1.6L9.9,-2.2L8.9,-3.0L8.4,-3.3L8.1,-3.6L7.5,-3.8L7.2,-4.1L6.1,-4.7L5.8,-5.2ZM-7.0,-2.4L-8.6,-1.2L-9.7,-0.6L-10.2,-0.1L-10.2,0.1L-10.1,0.2L-8.2,1.4L-8.0,1.6L-7.0,2.3L-6.8,2.1L-6.5,1.7L-6.2,1.5L-3.1,1.5L-2.8,1.3L-2.6,1.0L-2.6,-0.6L-2.7,-1.1L-2.9,-1.5L-6.4,-1.5L-6.6,-1.6L-6.8,-2.2ZM6.8,-2.3L6.2,-1.6L6.0,-1.4L3.2,-1.5L2.9,-1.3L2.6,-0.9L2.6,0.9L2.7,1.2L3.1,1.5L6.1,1.4L6.4,1.6L6.5,2.1L6.9,2.2L7.2,2.1L8.7,1.0L9.2,0.7L9.9,0.2L10.1,0.0L9.9,-0.5L9.4,-0.8L7.2,-2.2Z',
@@ -92,13 +100,18 @@ const Kadett = (() => {
     bat: ['Bateria', R, T('bat')],
   };
   // janela: quem acende é o fundo; o símbolo fica escuro por cima (como no painel aceso). k = escala do símbolo; 0 = janela lisa
-  const lamp = (id, x, y, w, h, k) => id
-    ? `<g id="i_${id}" class="lamp${id === 'seta' ? ' blink' : ''}" style="--c:${LAMPS[id][1]}"><rect class="bg" x="${n1(x)}" y="${n1(y)}" width="${w}" height="${h}" rx="2"/>` +
+  // canto = -1 ou 1: lado em que o canto de baixo é bem redondo (primeira e última janela, que seguem o canto da chapa)
+  const lamp = (id, x, y, w, h, k, canto = 0) => {
+    const e = canto < 0 ? 13 : 3, d = canto > 0 ? 13 : 3, x1 = x + w, y1 = y + h;
+    const f = `d="M${n1(x + 3)},${y}H${n1(x1 - 3)}q3,0 3,3V${y1 - d}q0,${d} ${-d},${d}H${n1(x + e)}q${-e},0 ${-e},${-e}V${y + 3}q0,-3 3,-3Z"`;
+    return id ? `<g id="i_${id}" class="lamp${id === 'seta' ? ' blink' : ''}${LAMPS[id][1] === R && k ? ' verm' : ''}" style="--c:${LAMPS[id][1]}"><path class="bg" ${f}/><path class="lz" ${f}/>` +
       (k ? `<g class="sym" transform="translate(${n1(x + w / 2)},${n1(y + h / 2)}) scale(${k})">${LAMPS[id][2]}</g>` : '') + '</g>'
-    : `<rect class="jan" x="${n1(x)}" y="${n1(y)}" width="${w}" height="${h}" rx="2"/>`;
-  // faixas embaixo dos mostradores grandes (medidas na foto): à esquerda a 3ª janela dá lugar ao botão de zerar o parcial
+      : `<path class="jan" ${f}/>`;
+  };
+  // faixas embaixo dos mostradores grandes (medidas na foto, espelhadas): à esquerda a 3ª janela não existe, é o lugar do botão de zerar o parcial
   const FAIXA_Y = 407, FAIXA_H = 26;
-  const ESQ = [[157, 'inj'], [223, null], [288, null], [353, null], [418, 'seta']], DIR = [[735, 'alto'], [799, 'freio'], [863, 'temp'], [927, 'oleo'], [991, null]];
+  const JAN = [[154.4, 54], [223.4, 50], [288.4, 50], [353.4, 50], [418.4, 50]];
+  const ESQ = [[0, 'inj'], [1, null], [3, null], [4, 'seta']], DIR = [[4, 'alto'], [3, 'freio'], [2, 'temp'], [1, 'oleo'], [0, null]];
 
   // símbolos impressos no miolo, na cor das marcas: os mesmos da tabela
   const impresso = k => `<path class="icf" fill-rule="evenodd" d="${SIMB[k]}"/>`;
@@ -110,68 +123,70 @@ const Kadett = (() => {
       let m = '';
       // traço grande amarelo a cada 20 e pequeno branco a cada 10, como no verdadeiro
       for (let v = 20; v <= 220; v += 20) m += cunha(SPD, velAngle(v), 'grande') + num(SPD, velAngle(v), v);
-      for (let v = 30; v <= 210; v += 20) m += tick(SPD.cx, SPD.cy, velAngle(v), T_MEIO, T_OUT, 2.4);
+      for (let v = 30; v <= 210; v += 20) m += tick(SPD.cx, SPD.cy, velAngle(v), T_MEIO, T_OUT, 3.2);
       m += text(SPD.cx, SPD.cy + 77.5, 'km/h', 's') + text(SPD.cx, SPD.cy + 89.5, 'W·1094', 'xs');
       return face(SPD) + furos(SPD) + `<g class="marks">${m}</g>` +
         `<g class="drum">${drum('odo', SPD.cx, SPD.cy - 40.5, 6, 22.5, 18, true)}${drum('trip', SPD.cx, SPD.cy + 42, 4, 26, 18, true)}</g>` +
-        ponteiro('nVel', SPD, 133, 17);
+        borda(SPD) + ponteiro('nVel', SPD, 133, 20);
     };
     const tach = () => {
       let m = '';
       // traço grande amarelo a cada 1.000, pequeno branco a cada 200 e, de 6.000 a 7.000, traços vermelhos entre os brancos
       for (let v = 0; v <= 7; v++) m += cunha(TACH, rpmAngle(v * 1000), 'grande') + num(TACH, rpmAngle(v * 1000), v * 10);
-      for (let r = 200; r < 7000; r += 200) if (r % 1000) m += tick(TACH.cx, TACH.cy, rpmAngle(r), T_MEIO, T_OUT, 2.2);
-      for (let r = 6100; r < 7000; r += 200) m += tick(TACH.cx, TACH.cy, rpmAngle(r), T_MEIO - 3, T_OUT, 5, 'vermelho');
+      for (let r = 200; r < 7000; r += 200) if (r % 1000) m += tick(TACH.cx, TACH.cy, rpmAngle(r), T_MEIO, T_OUT, 2.9);
+      for (let r = 6100; r < 7000; r += 200) m += tick(TACH.cx, TACH.cy, rpmAngle(r), T_MEIO - 1, T_OUT, 10, 'vermelho');
       m += text(TACH.cx, TACH.cy + 75, 'x100', 's') + text(TACH.cx, TACH.cy + 87, 'min⁻¹', 's');
-      return face(TACH) + furos(TACH) + `<g class="marks">${m}</g>` + ponteiro('nRpm', TACH, 133, 18);
+      return face(TACH) + furos(TACH) + `<g class="marks">${m}</g>` + borda(TACH) + ponteiro('nRpm', TACH, 133, 20);
     };
     // quadro do miolo com mostrador de eixo escondido: o ponteiro só aparece dentro do quadro
     const quadro = (id, x0, x1, y0, y1, marcas, agulha) =>
       `<clipPath id="q_${id}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/></clipPath>` +
-      `<rect class="quadro" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="2"/><g class="marks">${marcas}</g><g clip-path="url(#q_${id})">${agulha}</g>`;
-    const agulhaLado = (id, x, y, len) => `<g transform="translate(${x},${y})"><path id="${id}" class="needle" d="M-1.4,${-len}L1.4,${-len}L2.8,0L-2.8,0Z"/></g>`;
+      `<g class="marks">${marcas}</g><g clip-path="url(#q_${id})">${agulha}</g>`;
+    // no verdadeiro é uma janela só, com uma fresta preta no meio separando os dois mostradores
+    const janela = (y0, y1) => `<rect class="quadro" x="${COL.x0}" y="${y0}" width="${COL.x1 - COL.x0}" height="${y1 - y0}" rx="3"/>`, fresta = (y0, y1) => `<path class="fresta" d="M${COL.meio},${y0}V${y1}"/>`;
+    const agulhaLado = (id, x, y, len) => `<g transform="translate(${x},${y})"><g class="sombra"><g id="${id}" class="needle">${barra(1.9, 3.4, -len, 0)}</g></g></g>`;
     const meio = COL.meio, e = EIXO;
-    const escala = (x, y, ang, cores) => cores.map(([f, cls]) => cls === 'branco' ? tick(x, y, ang(f), RM - 6, RM + 2, 2.6) : cls.endsWith('B')
-      ? bloco(x, y, ang(f), RM - 2, 8, 12, cls.slice(0, -1)) : tick(x, y, ang(f), RM - 12, RM + 2, 4.2, cls)).join('');
+    // cores de baixo para cima: bloco vermelho, cunha amarela (fina para o eixo, como a dos mostradores grandes) ou traço branco
+    const escala = (x, y, sinal, cores) => cores.map((cls, i) => { const a = sinal * lado(i / 4); return cls === 'branco' ? tick(x, y, a, RM - 5, RM + 5, 3)
+      : cls === 'vermelho' ? bloco(x, y, a, RM, 10, 12, cls) : cunha({ cx: x, cy: y }, a, cls, RM - 10, RM + 10, 1.8, 6); }).join('');
     const baixo = () => {
       const [y0, y1] = COL.baixo;
-      // temperatura, como no verdadeiro: bloco vermelho no quente (em cima), traço branco, traço amarelo maior no meio, branco e
-      // bloco amarelo no frio (embaixo)
-      const temp = escala(e.esq, e.baixo, tempAngle, [[127, 'vermelhoB'], [110, 'branco'], [90, 'amarelo'], [70, 'branco'], [53, 'amareloB']]) +
-        `<g transform="translate(${COL.x0 + 15},${y0 + 14}) scale(.64)">${TERMO}</g>`;
-      // combustível: bloco amarelo no cheio, branco, amarelo maior no meio, branco e bloco vermelho da reserva embaixo
-      const comb = escala(e.dir, e.baixo, combAngle, [[.96, 'amareloB'], [.75, 'branco'], [.5, 'amarelo'], [.25, 'branco'], [.05, 'vermelhoB']]) +
-        `<g id="pump" transform="translate(${COL.x1 - 13},${y0 + 15}) scale(.54)">${BOMBA}</g>`;
-      return quadro('temp', COL.x0, meio - 1, y0, y1, temp, agulhaLado('nTemp', e.esq, e.baixo, 96)) + quadro('comb', meio + 1, COL.x1, y0, y1, comb, agulhaLado('nComb', e.dir, e.baixo, 96));
+      // temperatura, como no verdadeiro: cunha amarela no frio (embaixo), branco, cunha amarela no meio, branco e bloco vermelho no quente
+      const temp = escala(e.esq, e.baixo, 1, ['amarelo', 'branco', 'amarelo', 'branco', 'vermelho']) +
+        `<g transform="translate(${COL.x0 + 15.5},${y0 + 18}) scale(.8)">${TERMO}</g>`;
+      // combustível, o espelho: bloco vermelho da reserva embaixo, branco, cunha amarela no meio, branco e cunha amarela no cheio
+      const comb = escala(e.dir, e.baixo, -1, ['vermelho', 'branco', 'amarelo', 'branco', 'amarelo']) +
+        `<g id="pump" transform="translate(${COL.x1 - 15.5},${y0 + 18}) scale(.7)">${BOMBA}</g>`;
+      return janela(y0, y1) + quadro('temp', COL.x0, meio - 1, y0, y1, temp, agulhaLado('nTemp', e.esq, e.baixo, 79)) + quadro('comb', meio + 1, COL.x1, y0, y1, comb, agulhaLado('nComb', e.dir, e.baixo, 79)) + fresta(y0, y1);
     };
     const topo = () => {
       const [y0, y1] = COL.topo;
       if (versao === 'bateria') // só a luz de carga: símbolo impresso e, embaixo dele, a janela que acende em vermelho
-        return `<rect class="quadro" x="${COL.x0}" y="${y0}" width="${COL.x1 - COL.x0}" height="${y1 - y0}" rx="2"/><g class="marks"><g transform="translate(${meio},${y0 + 46}) scale(1.08)">${BATERIA}</g></g>` +
+        return janela(y0, y1) + `<g class="marks"><g transform="translate(${meio},${y0 + 46}) scale(1.08)">${BATERIA}</g></g>` +
           lamp('bat', meio - 19.5, y0 + 64, 39, 25, 0); // janela lisa: o símbolo é o impresso em cima
       // completa: voltímetro à esquerda (bateria) e pressão do óleo à direita; a luz de carga vira uma fenda pequena no voltímetro
       // completa (sem foto do verdadeiro): voltímetro e óleo no mesmo estilo dos mostradores de baixo
-      const volt = escala(e.esq, e.topo, voltAngle, [[15.7, 'vermelhoB'], [14.5, 'branco'], [13, 'amarelo'], [11.5, 'branco'], [10.3, 'vermelhoB']]) +
-        `<g transform="translate(${COL.x0 + 17},${y0 + 32}) scale(.8)">${BATERIA}</g>`;
-      const oleo = escala(e.dir, e.topo, oleoAngle, [[.25, 'vermelhoB'], [1.5, 'branco'], [2.5, 'amarelo'], [3.5, 'branco'], [4.75, 'amareloB']]) +
-        `<g transform="translate(${COL.x1 - 20},${y0 + 33}) scale(.75)">${LATA}</g>`;
-      return quadro('volt', COL.x0, meio - 1, y0, y1, volt, agulhaLado('nVolt', e.esq, e.topo, 96)) + quadro('oleoP', meio + 1, COL.x1, y0, y1, oleo, agulhaLado('nOleo', e.dir, e.topo, 96)) +
+      const volt = escala(e.esq, e.topo, 1, ['vermelho', 'branco', 'amarelo', 'branco', 'vermelho']) +
+        `<g transform="translate(${COL.x0 + 15.5},${y0 + 18}) scale(.8)">${BATERIA}</g>`;
+      const oleo = escala(e.dir, e.topo, -1, ['amarelo', 'branco', 'amarelo', 'branco', 'vermelho']) +
+        `<g transform="translate(${COL.x1 - 15.5},${y0 + 18}) scale(.8)">${LATA}</g>`;
+      return janela(y0, y1) + quadro('volt', COL.x0, meio - 1, y0, y1, volt, agulhaLado('nVolt', e.esq, e.topo, 79)) + quadro('oleoP', meio + 1, COL.x1, y0, y1, oleo, agulhaLado('nOleo', e.dir, e.topo, 79)) + fresta(y0, y1) +
         lamp('bat', meio - 13, y1 - 30, 9, 26, 0); // fenda lisa, sem símbolo (foto 4)
     };
-    const faixaE = () => ESQ.map(([x, id]) => lamp(id, x, FAIXA_Y, id === 'inj' ? 55 : 50, FAIXA_H, .9)).join('') +
+    const faixaE = () => ESQ.map(([i, id]) => lamp(id, JAN[i][0], FAIXA_Y, JAN[i][1], FAIXA_H, .9, i ? 0 : -1)).join('') +
       // pino de zerar o parcial: cilindro visto de frente, uma bolinha logo embaixo do centro do velocímetro
-      `<g id="knob" tabindex="0" role="button" aria-label="Zerar hodômetro parcial"><circle cx="317.2" cy="396" r="8" fill="url(#kPino)" stroke="#0b0c0d" stroke-width="1"/>` +
-      `<circle cx="315" cy="393.6" r="2.3" fill="#6a6f75" opacity=".7"/></g>`;
-    const faixaD = () => DIR.map(([x, id]) => lamp(id, x, FAIXA_Y, 50, FAIXA_H, .9)).join('');
+      `<g id="knob" tabindex="0" role="button" aria-label="Zerar hodômetro parcial"><circle cx="317.2" cy="403" r="11.5" fill="#07090b" opacity=".85"/><circle cx="317.2" cy="403" r="9" fill="url(#kPino)"/></g>`;
+    const faixaD = () => DIR.map(([i, id]) => lamp(id, 2 * MEIO - JAN[i][0] - JAN[i][1], FAIXA_Y, JAN[i][1], FAIXA_H, .9, i ? 0 : 1)).join('');
     return { spd, tach, topo, baixo, faixaE, faixaD };
   }
   // origem de cada peça (para `place`): o centro do mostrador, o meio de cada quadro do miolo, o meio de cada faixa
-  const ORIGEM = { spd: [SPD.cx, SPD.cy], tach: [TACH.cx, TACH.cy], topo: [COL.meio, 197.5], baixo: [COL.meio, 356], faixaE: [313, 420], faixaD: [888, 420] };
+  const ORIGEM = { spd: [SPD.cx, SPD.cy], tach: [TACH.cx, TACH.cy], topo: [COL.meio, 197.5], baixo: [COL.meio, 356], faixaE: [313, 420], faixaD: [891.8, 420] };
 
   const DEFS = `<defs>
-    <linearGradient id="kFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#454b50"/><stop offset="1" stop-color="#393e43"/></linearGradient>
-    <radialGradient id="kCubo" cx=".4" cy=".35"><stop offset="0" stop-color="#3a3e43"/><stop offset=".8" stop-color="#1b1d20"/><stop offset="1" stop-color="#2a2d31"/></radialGradient>
-    <radialGradient id="kPino" cx=".4" cy=".35"><stop offset="0" stop-color="#3c4045"/><stop offset=".75" stop-color="#151618"/><stop offset="1" stop-color="#202225"/></radialGradient>
+    <radialGradient id="kPino" cx=".5" cy=".3"><stop offset="0" stop-color="#4a4f55"/><stop offset=".45" stop-color="#1c1f22"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+    <radialGradient id="borda" gradientUnits="userSpaceOnUse" cx="0" cy="10" r="143"><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></radialGradient>
+    <radialGradient id="lente" r=".72"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
+    <linearGradient id="rolo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset=".3" stop-color="#000" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset=".72" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></linearGradient>
   </defs>`;
 
   const CONTROLS = `<div>
@@ -199,16 +214,17 @@ const Kadett = (() => {
 
   /**
    * Desenha o painel dentro de `target` (um <g> do SVG) e liga os controles em #ctl.
+   * fundo: imagem com as peças renderizadas, do tamanho do viewBox; ver Kadett GLS 98/scripts/material.py
    * place: { spd|tach|topo|baixo|faixaE|faixaD: [x, y, escala] } = onde fica a origem de cada peça (padrão: posição da foto)
    */
-  function build({ target, place = {} }) {
+  function build({ target, place = {}, fundo }) {
     const root = target.ownerSVGElement;
     root.insertAdjacentHTML('afterbegin', DEFS);
     let versao = 'bateria';
     try { versao = localStorage.kadettVersao === 'completa' ? 'completa' : 'bateria'; } catch (e) { }
     const desenha = () => {
-      const p = pecas(versao);
-      target.innerHTML = Object.keys(ORIGEM).map(k => {
+      const p = pecas(versao), v = root.viewBox.baseVal;
+      target.innerHTML = `<image class="fundo" href="${fundo}" x="${v.x}" y="${v.y}" width="${v.width}" height="${v.height}"/>` + Object.keys(ORIGEM).map(k => {
         const [ox, oy] = ORIGEM[k], [x, y, s] = place[k] || [ox, oy, 1];
         return `<g transform="translate(${x},${y}) scale(${s}) translate(${-ox},${-oy})">${p[k]()}</g>`;
       }).join('');
@@ -237,7 +253,7 @@ const Kadett = (() => {
     $('todas').onclick = () => { const on = lightBtns.some(b => b.getAttribute('aria-pressed') === 'false'); lightBtns.forEach(b => b.set(on)); };
     $('luz').onclick = () => { const on = root.classList.toggle('lit'); document.body.classList.toggle('lit', on); $('luz').setAttribute('aria-pressed', on); };
 
-    const rot = (id, a) => { if ($(id)) $(id).style.transform = `rotate(${a}deg)`; };
+    const rot = (id, a) => { if (!$(id)) return; const e = $(id).style, l = Math.sin((a + 25) * RAD); e.transform = `rotate(${a}deg)`; e.setProperty('--fe', 50 + 50 * l + '%'); e.setProperty('--fd', 50 - 50 * l + '%'); };
     const upd = () => {
       rot('nRpm', rpmAngle(+$('rpm').value)); rot('nVel', velAngle(+$('vel').value));
       rot('nComb', combAngle($('comb').value / TANQUE)); rot('nTemp', tempAngle(+$('temp').value));
@@ -276,6 +292,7 @@ const Kadett = (() => {
       setDrum('odo', odo * 10); setDrum('trip', trip * 10); // os dois com o décimo no tambor claro
       requestAnimationFrame(frame);
     })(last);
+    if (typeof Controle !== 'undefined') Controle.hodometro(() => odo, k => odo = k, 99999);
     if (typeof Controle !== 'undefined') Controle.ligar(VEICULO); // teclado e controle, se o controle.js estiver junto
   }
 

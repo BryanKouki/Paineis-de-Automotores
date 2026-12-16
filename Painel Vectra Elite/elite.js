@@ -46,9 +46,9 @@ const topo = (() => {
   const xc = (a + b) / 2, yc = topoY(xc), xb = ct[0] + Math.sqrt(RL * RL - (yB - ct[1]) ** 2);
   return `M${f(xc)},${f(yc)}A${RT},${RT} 0 0 1 ${f(2 * X0 - xc)},${f(yc)}A${RL},${RL} 0 0 0 ${f(2 * X0 - xb)},${yB}L${f(xb)},${yB}A${RL},${RL} 0 0 0 ${f(xc)},${f(yc)}Z`;
 })();
-const janelas = [...par(SUP, R_SUP), ...par(INF, R_INF), topo].map(d => `<path class="jan" d="${d}" filter="url(#fundo)"/>`).join('') +
+const janelas = [...par(SUP, R_SUP), ...par(INF, R_INF), topo].map(d => `<path class="jan" d="${d}"/>`).join('') +
   // pino de zerar o parcial (só do lado direito, como na referência 07)
-  `<circle cx="618.5" cy="277.5" r="5.5" fill="url(#pino)" stroke="#060607" stroke-width=".6"/><circle cx="617.2" cy="276.2" r="1.4" fill="#5d6166" opacity=".8"/>`;
+  `<circle cx="618.5" cy="277.5" r="5.5" fill="url(#pino)"/>`;
 
 // ---- mostradores grandes: medidas da película em frações de R (borda de fora do arco) ----
 const RG = E.grande.arco * E.grande.r_dentro; // borda de fora do arco: 0,875 da borda de dentro do aro cromado (referência 11)
@@ -66,11 +66,12 @@ const traco = (cx, cy, a, r1, r2, w, cls) => { const t = a * RAD, u = [Math.sin(
 function grande(cx, cy, cfg) {
   const R = RG, ang = cfg.ang, rIn = R * (1 - G.ESP);
   let s = '';
-  // faixa cinza por dentro do arco (vermelha na zona vermelha) e o arco
+  // blocos cinza por dentro do arco, um entre cada dois traços e soltos deles (vermelhos na zona vermelha; foto 11), e o arco
   const [a0, a1] = [ang(cfg.min), ang(cfg.max)], hw = G.L_LONGO * R / 2 / R / RAD; // meia largura do traço da ponta, em graus
   const vr = cfg.verm ? ang(cfg.verm) : a1 + hw;
-  s += setor(cx, cy, R * (1 - G.FAIXA[1]), R * (1 - G.FAIXA[0]), a0 - hw, vr, 'faixa');
-  if (cfg.verm) s += setor(cx, cy, R * (1 - G.FAIXA[1]), R * (1 - G.FAIXA[0]), vr, a1 + hw, 'verm');
+  const bloco = (a, b, cls) => setor(cx, cy, R * (1 - G.FAIXA[1]), R * (1 - G.FAIXA[0]), a, b, cls), FOLGA = hw + .75;
+  for (let v = cfg.min; v < cfg.max - 1e-9; v += cfg.passo) { const a = ang(v) + FOLGA, b = ang(v + cfg.passo) - FOLGA;
+    if (a < vr && vr < b) s += bloco(a, vr - .4, 'faixa') + bloco(vr + .4, b, 'verm'); else s += bloco(a, b, a < vr ? 'faixa' : 'verm'); }
   s += setor(cx, cy, rIn, R, a0 - hw, vr, 'marca');
   if (cfg.verm) s += setor(cx, cy, rIn, R, vr, a1 + hw, 'verm');
   // traços
@@ -121,8 +122,8 @@ const simbolo = (d, cx, cy, k, cls, extra = '') => `<path class="${cls}" fill-ru
 const RP = .54 * E.grande.r_fora / (2 * Math.sin(43.7 * RAD)), EIXO_P = RP - .52 * E.pequeno.r_fora;
 function pequeno(cx, cy, lado) { // lado 1: temperatura (vermelho na direita), -1: combustível (vermelho na esquerda)
   const R = RP, cyE = cy + EIXO_P, MEIO = 43.7, PONTA = 42.6, ESP = .04, FX = [.069, .183], W = .04 * R;
-  let s = setor(cx, cyE, R * (1 - FX[1]), R * (1 - FX[0]), -MEIO, MEIO, 'faixa') + setor(cx, cyE, R * (1 - ESP), R, -MEIO, MEIO, 'marca');
-  const [v1, v2] = lado > 0 ? [37, 40.4] : [-40.4, -37];
+  let s = [-PONTA, -21.3, 0, 21.3].map((a, i) => setor(cx, cyE, R * (1 - FX[1]), R * (1 - FX[0]), a + 2.2, [-21.3, 0, 21.3, PONTA][i] - 2.2, 'faixa')).join('') + setor(cx, cyE, R * (1 - ESP), R, -MEIO, MEIO, 'marca');
+  const [v1, v2] = lado > 0 ? [36.6, PONTA - 2.2] : [2.2 - PONTA, -36.6];
   s += setor(cx, cyE, R * (1 - FX[1]), R * (1 - FX[0]), v1, v2, 'verm');
   for (const a of [-PONTA, PONTA]) s += traco(cx, cyE, a, R * (1 - ESP - .19), R * (1 - ESP) + .2, W, 'marca');
   for (const a of [-21.3, 0, 21.3]) s += traco(cx, cyE, a, R * (1 - ESP - .143), R * (1 - ESP) + .2, W, 'marca');
@@ -134,31 +135,25 @@ const g = E.grande, p = E.pequeno, cT = [X0 - g.dx, g.y], cS = [X0 + g.dx, g.y],
 // os quatro mostradores têm só o aro cromado de fora (pedido do Bryan; foto 01): sem a faixa cinza por dentro nos grandes. Nos
 // pequenos o aro tem 0,85 da espessura do dos grandes (foto 01) e o mostrador vai até ele
 const AP = p.r_fora - .85 * (g.r_fora - g.r_dentro);
-const aro = (c, r1, r2, cls) => `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f((r1 + r2) / 2)}" fill="none" class="${cls}" stroke-width="${f(r2 - r1)}"/>`;
-const face = (c, r) => `<circle class="faceC" cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r)}" fill="url(#face)"/>`;
+const aro = (c, r1, r2, cls) => `<circle cx="${f(c[0])}" cy="${f(c[1])}" r="${f((r1 + r2) / 2)}" class="${cls}"/>`;
+const face = (c, r) => `<circle class="faceC" cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r)}"/>`;
 // luzes-espia que a Ghost acende: os símbolos do Vectra B e do Astra no lugar e no tamanho medidos na película (luzes.py), com as
 // cores das fotos 06 e da referência 07
 const COR = { neblinaD: '#7ee03c', alto: '#2f8dff', neblinaT: '#ffb020', esq: '#7ee03c', dir: '#7ee03c', porta: '#ff3b30', bat: '#ff3b30', inj: '#ffb020', oleo: '#ff3b30', freio: '#ff3b30' };
 const luzes = Object.entries(LUZES_ELITE).map(([id, l]) => `<g class="luz" id="l_${id}" style="--c:${COR[id]}"><path fill-rule="evenodd" d="${l.d}" transform="translate(${l.x},${l.y}) scale(${l.k})"/></g>`).join('');
-// ---- ponteiros: barra vermelha que afina um pouco até a ponta redonda, com um toco atrás do eixo; cubo escuro por cima ----
+// ---- ponteiros: barra vermelha que afina um pouco até a ponta, passa por cima do cubo (um disco baixo, da cor do mostrador) e termina
+// num toco preto do outro lado do eixo (foto 11) ----
 // grandes: até 0,935 do raio do arco (a ponta entra nos traços, fotos 01 e 02), cubo de 0,15 R (cobre o furo da película, 0,13 R)
 // pequenos: até 0,93 do raio do arco, cubo de 0,235 R (o furo da película dos pequenos)
-const agulha = (id, c, len, base, ponta, toco) => `<g transform="translate(${f(c[0])},${f(c[1])})"><g id="${id}">` +
-  `<path class="agulha" d="M${f(-ponta)},${f(-len + ponta)}A${f(ponta)},${f(ponta)} 0 0 1 ${f(ponta)},${f(-len + ponta)}L${f(base)},${f(toco)}L${f(-base)},${f(toco)}Z"/></g></g>`;
-const cubo = (c, r) => `<circle class="cubo" cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r)}" fill="url(#cubo)" stroke="#0b0b0c" stroke-width="${f(r * .06)}" filter="url(#relevo)"/>`;
+const agulha = (id, c, len, base, ponta, toco) => `<g class="cai" transform="translate(${f(c[0])},${f(c[1])})"><g id="${id}">` +
+  `<rect class="toco" x="${f(-base)}" y="${f(toco * .8)}" width="${f(2 * base)}" height="${f(toco * .55)}"/><path class="agulha" d="M0,${f(-len)}L${f(ponta)},${f(-len + ponta)}L${f(base)},${f(toco)}H${f(-base)}L${f(-ponta)},${f(-len + ponta)}Z"/>` +
+  [-1, 1].map(z => `<path class="agulha ${z < 0 ? 'fe' : 'fd'}" d="M0,${f(-len)}L${f(z * ponta)},${f(-len + ponta)}L${f(z * base)},${f(toco)}H0Z"/>`).join('') + '</g></g>';
+const cubo = (c, r) => `<circle class="cubo" cx="${f(c[0])}" cy="${f(c[1])}" r="${f(r)}"/>`;
 let svg = `<defs>
   <linearGradient id="tela" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0f12"/><stop offset="1" stop-color="#181b1f"/></linearGradient>
-  <radialGradient id="face" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#303337"/><stop offset=".75" stop-color="#26282b"/><stop offset="1" stop-color="#1c1d20"/></radialGradient>
-  <linearGradient id="cromo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".45" stop-color="#d3d6d9"/><stop offset="1" stop-color="#a2a6ab"/></linearGradient>
-  <radialGradient id="pino" cx=".4" cy=".35"><stop offset="0" stop-color="#3b3d41"/><stop offset="1" stop-color="#0e0f11"/></radialGradient>
-  <radialGradient id="cubo" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#4a4d51"/><stop offset=".6" stop-color="#2a2c2f"/><stop offset="1" stop-color="#161719"/></radialGradient>
-  <filter id="fundo" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
-    <feComponentTransfer in="SourceAlpha" result="fora"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
-    <feOffset in="fora" dy="1.6"/><feGaussianBlur stdDeviation="1.2" result="sb"/>
-    <feFlood flood-color="#000" flood-opacity=".8"/><feComposite in2="sb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="sombra"/>
-    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sombra"/></feMerge></filter>
-  <filter id="relevo" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx=".6" dy="1.2" stdDeviation="1" flood-color="#000" flood-opacity=".7"/></filter>
-</defs><rect width="1280" height="480" fill="url(#tela)"/>
+  <radialGradient id="pino" cx=".5" cy=".3"><stop offset="0" stop-color="#4a4f55"/><stop offset=".45" stop-color="#1c1f22"/><stop offset="1" stop-color="#08090a"/></radialGradient>
+</defs><rect class="telaE" width="1280" height="480" fill="url(#tela)"/>
+<image class="fundo" href="fundo.webp" width="1280" height="480"/>
 <g id="painel" transform="translate(640,240) scale(${f(S)}) translate(${-X0},${-YM})">${janelas}` +
   face(cT, g.r_dentro + .5) + face(cS, g.r_dentro + .5) + face(cTe, AP + .5) + face(cCo, AP + .5) +
   // visor fora das marcas: de noite ele não ganha o brilho delas
@@ -169,12 +164,11 @@ let svg = `<defs>
   simbolo(GRAVATA, cT[0], cT[1] + 40.6 / 144.33 * RG, RG / 144.33, 'gravata', ' stroke-width=".9" stroke-linejoin="miter"') +
   simbolo(TERMOMETRO, cTe[0], cTe[1] + EIXO_P - 33.2 / 75 * RP, .92 * RP / 75, 'laranja') + simbolo(BOMBA, cCo[0], cCo[1] + EIXO_P - 30.9 / 71.3 * RP, RP / 71.3, 'laranja') +
   `<g id="nums"></g></g>` + luzes +
-  agulha('nRpm', cT, .935 * RG, .030 * RG, .016 * RG, .12 * RG) + agulha('nVel', cS, .935 * RG, .030 * RG, .016 * RG, .12 * RG) +
+  agulha('nRpm', cT, .935 * RG, .030 * RG, .016 * RG, .165 * RG) + agulha('nVel', cS, .935 * RG, .030 * RG, .016 * RG, .165 * RG) +
   agulha('nTemp', [cTe[0], cTe[1] + EIXO_P], .93 * RP, .045 * RP, .024 * RP, .2 * RP) + agulha('nComb', [cCo[0], cCo[1] + EIXO_P], .93 * RP, .045 * RP, .024 * RP, .2 * RP) +
   cubo(cT, .15 * RG) + cubo(cS, .15 * RG) + cubo([cTe[0], cTe[1] + EIXO_P], .235 * RP) + cubo([cCo[0], cCo[1] + EIXO_P], .235 * RP) +
   aro(cT, g.r_dentro, g.r_fora, 'cromo') + aro(cS, g.r_dentro, g.r_fora, 'cromo') + aro(cTe, AP, p.r_fora, 'cromo') + aro(cCo, AP, p.r_fora, 'cromo') + '</g>';
 const svgEl = document.getElementById('p'); svgEl.innerHTML = svg;
-svgEl.querySelectorAll('.cromo').forEach(c => { c.setAttribute('stroke', 'url(#cromo)'); c.setAttribute('filter', 'url(#relevo)'); });
 numeros(...cT, TACH, document.getElementById('nums')); numeros(...cS, SPD, document.getElementById('nums'));
 document.querySelectorAll('#nums text').forEach(t => { if (t.style.fill) { t.style.fill = ''; t.classList.add('laranja'); } }); // o 70 é impresso em laranja
 
@@ -182,7 +176,8 @@ document.querySelectorAll('#nums text').forEach(t => { if (t.style.fill) { t.sty
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const ANG = { nRpm: v => TACH.ang(lim(v, 0, 7000)), nVel: v => SPD.ang(lim(v, 0, 220)),
   nTemp: t => -42.6 + (lim(t, 50, 130) - 50) / 80 * 85.2, nComb: c => -42.6 + lim(c, 0, 100) / 100 * 85.2 }; // dos traços das pontas
-const gira = (id, v) => document.getElementById(id).setAttribute('transform', `rotate(${f(ANG[id](v))})`);
+// as duas faces do ponteiro clareiam e escurecem conforme o ângulo (a luz vem de cima)
+const gira = (id, v) => { const e = document.getElementById(id), a = ANG[id](v), l = Math.sin((a + 25) * RAD); e.setAttribute('transform', `rotate(${f(a)})`); e.style.setProperty('--fe', 50 + 50 * l + '%'); e.style.setProperty('--fd', 50 - 50 * l + '%'); };
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
 gira('nRpm', +(q.get('rpm') || 0)); gira('nVel', +(q.get('vel') || 0)); gira('nTemp', +(q.get('temp') || 50)); gira('nComb', +(q.get('comb') || 0));
 if (q.get('noite')) svgEl.classList.add('lit');

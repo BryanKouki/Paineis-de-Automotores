@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Metal Maniacs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@600;700&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#0e0f12;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#15181b}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#c0281e;border-color:#c0281e;color:#fff}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  /* Metal Maniacs no estilo do painel clássico que ele mandou (sem a chapa): aros cromados, mostradores grafite com as chamas
+     vermelhas embaixo (o combustível dele), traços grandes brancos e pequenos amarelos, números brancos, agulha vermelha, o "M" branco */
+  text{text-anchor:middle;dominant-baseline:central;font-family:'Saira Semi Condensed',sans-serif;font-weight:700}
+  .num{fill:#f6f6f6}.unid{fill:#f6f6f6;letter-spacing:1px}
+  .tr{stroke:#f6f6f6;stroke-linecap:butt}.tr.fino{stroke:#f2b21b}
+  .lamina{fill:#e3261c}.capa{fill:#161617;stroke:#3a3a3e;stroke-width:2}.capa2{fill:#060606}
+  .espia{fill:#2e2c2c}
+  .espia.on.verde{fill:#35e05a;filter:drop-shadow(0 0 3px #20c040)}
+  .espia.on.vermelha{fill:#ff2a1e;filter:drop-shadow(0 0 3px #ff2010)}.espia.on.ambar{fill:#ffae1e;filter:drop-shadow(0 0 3px #f08000)}
+  .espia.on.azul{fill:#3a7bff;filter:drop-shadow(0 0 3px #2a5aff)}
+  /* iluminação com o farol ligado: brancos e amarelos acendem */
+  .aceso .tr,.aceso .num,.aceso .unid{filter:drop-shadow(0 0 2.5px #ffe3a0)}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Metal Maniacs"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>Acelerador <input id="acel" type="range" min="0" max="100" value="0"><output id="acelO">0%</output></label>
+  <button id="farolB">Farol: desligado</button>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button data-luz="dir">▶</button><button data-luz="freio">Freio de mão</button><button data-luz="porta">Porta</button><button data-luz="avisos">Avisos</button></span>
+  <label>Comb. <input id="comb" type="range" min="0" max="100" value="70"></label>
+  <label>Temp. <input id="temp" type="range" min="0" max="100" value="45"></label>
+  <button id="zera">Reset</button>
+</div>
+<script src="../Kouki/comum/luzes_cs2.js"></script>
+<script src="simbolos.js"></script>
+<script src="logos.js"></script>
+<script src="comum.js"></script>
+<script>
+// Como o painel clássico (Intellitronix) que ele mandou: velocímetro e conta-giros grandes lado a lado, e quatro pequenos em volta,
+// dois de cada lado (combustível e voltímetro à esquerda, temperatura e óleo à direita), um mais alto por fora e um mais baixo por
+// dentro. Escalas de -120° a +120°, em km/h, °C e bar.
+const C = {
+  varre: 120,
+  // ocupando a tela toda: os dois grandes encostados no meio, os pequenos colados neles, luzes em cima e embaixo entre os grandes
+  vel: { x: 454, y: 240, r: 170, max: 300, num: 30, fino: 10, unid: 'KM/H' },
+  rpm: { x: 826, y: 240, r: 170, max: 10000, num: 1000, fino: 250, unid: 'RPM' },
+  oleo: { x: 104, y: 128, r: 90 }, temp: { x: 196, y: 368, r: 90 }, volts: { x: 1176, y: 128, r: 90 }, comb: { x: 1084, y: 368, r: 90 },   // trocados a pedido dele: volts com temp, óleo com combustível
+  luzesCima: { y: 28, xs: [580, 640, 700] }, luzesBaixo: { y: 454, xs: [508, 552, 596, 640, 684, 728, 772] },
+};
+svg.innerHTML = `<defs>
+  <linearGradient id="cromo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5f7"/><stop offset=".4" stop-color="#9b9ea5"/><stop offset=".6" stop-color="#5d6067"/><stop offset="1" stop-color="#d8dade"/></linearGradient>
+  <radialGradient id="face" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#3a3a3e"/><stop offset=".7" stop-color="#242427"/><stop offset="1" stop-color="#141416"/></radialGradient>
+  <linearGradient id="chapa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1414"/><stop offset="1" stop-color="#0a0808"/></linearGradient>
+</defs>`;
+// sem a chapa (pedido dele): só os relógios e as luzes no preto
+const fundo = el(svg, 'g'), agulhas = el(svg, 'g');
+let nClip = 0;
+// mostrador: aro cromado, face grafite, chamas embaixo, traços (grande branco, pequeno amarelo), números, o "M" e a unidade
+function mostrador(d, numeros, unid, comLogo) {
+  const { x, y, r } = d, mn = d.min || 0, ang = v => -C.varre + (v - mn) / (d.max - mn) * 2 * C.varre, rT = r - 6;
+  el(fundo, 'circle', { cx: x, cy: y, r: r + 10, fill: 'url(#cromo)' });
+  el(fundo, 'circle', { cx: x, cy: y, r: r + 2, fill: '#050505' });
+  el(fundo, 'circle', { cx: x, cy: y, r, fill: 'url(#face)' });
+  const id = 'c' + nClip++; el(fundo, 'clipPath', { id }).innerHTML = `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  const larg = 2.05 * r, alt = larg * LOGOS.chamas.tam[1] / LOGOS.chamas.tam[0];
+  logo(el(fundo, 'g', { 'clip-path': `url(#${id})` }), 'chamas', x, y + r - alt * .42, larg, { fill: '#c9211a' });
+  for (let v = mn; v <= d.max + 1e-9; v += d.fino) { const forte = Math.abs((v - mn) / d.num - Math.round((v - mn) / d.num)) < 1e-6;
+    traco(fundo, x, y, ang(v), rT - (forte ? r * .13 : r * .07), rT, forte ? r * .03 : r * .02, forte ? 'tr' : 'tr fino'); }
+  for (const [v, t] of numeros) { const [nx, ny] = pt(x, y, rT - r * (r < 120 ? .3 : .27), ang(v)); el(fundo, 'text', { x: f(nx), y: f(ny), 'font-size': f(r * (r < 120 ? .25 : .17)), class: 'num' }, t); }   // nos grandes, 3 algarismos a cada 24°: maior que isso encosta
+  if (comLogo) logo(fundo, 'mmLogo', x, y - r * .36, r * .32, { fill: '#f6f6f6' });
+  el(fundo, 'text', { x, y: y + r * .55, 'font-size': f(r * (r < 120 ? .18 : .14)), class: 'unid' }, unid);
+  const gira = agulha(agulhas, x, y, rT - r * .06, 'metal');   // o ponteiro Metal Maniacs dele
+  return v => gira(ang(v));
+}
+const nums = (d, passo, rotulo = v => v) => { const o = []; for (let v = d.min || 0; v <= d.max + 1e-9; v += passo) o.push([v, rotulo(v)]); return o; };
+const poeVel = mostrador(C.vel, nums(C.vel, 30), 'KM/H', true);
+const poeRpm = mostrador(C.rpm, nums(C.rpm, 1000, v => v / 1000), 'RPM', true);
+// pequenos: combustível (E ¼ ½ ¾ F), voltímetro (8 a 18 V), temperatura (40 a 120 °C), óleo (0 a 8 bar)
+Object.assign(C.comb, { max: 100, num: 25, fino: 12.5 }); Object.assign(C.volts, { min: 8, max: 18, num: 2, fino: 1 });
+Object.assign(C.temp, { min: 40, max: 120, num: 20, fino: 10 }); Object.assign(C.oleo, { max: 8, num: 2, fino: 1 });
+const poeComb = mostrador(C.comb, [[0, 'E'], [25, '¼'], [50, '½'], [75, '¾'], [100, 'F']], 'FUEL', false);
+const poeVolts = mostrador(C.volts, nums(C.volts, 2), 'VOLTS', false);
+const poeTemp = mostrador(C.temp, nums(C.temp, 20), '°C', false);
+const poeOleo = mostrador(C.oleo, nums(C.oleo, 2), 'OIL BAR', false);
+// luz de reserva e de temperatura alta dentro do próprio mostrador, acima do eixo
+const ESP = (id, nome, cor, d) => espia(fundo, id, nome, cor, d.x, d.y - d.r * .35, 20);
+ESP('comb', 'comb', 'ambar', C.comb); ESP('quente', 'agua', 'vermelha', C.temp);
+// luzes-espia: setas e farol em cima, entre os grandes; avisos numa fileira embaixo
+const LC = C.luzesCima, LB = C.luzesBaixo;
+espia(fundo, 'esq', 'esq', 'verde', LC.xs[0], LC.y, 30); farol(fundo, LC.xs[1], LC.y, 1.9); espia(fundo, 'dir', 'dir', 'verde', LC.xs[2], LC.y, 30);
+[['bat', 'bat', 'vermelha'], ['oleo', 'oleo', 'vermelha'], ['motor', 'motor', 'ambar'], ['abs', 'abs', 'ambar'], ['freio', 'freio', 'vermelha'], ['cinto', 'cinto', 'vermelha'], ['porta', 'porta', 'vermelha']]
+  .forEach(([id, n, c], i) => espia(fundo, id, n, c, LB.xs[i], LB.y, 28));
+
+iniciar(E => { poeVel(E.vel); poeRpm(E.rpm); poeComb(E.comb); poeVolts(E.volts); poeTemp(40 + E.temp * .8); poeOleo(E.oleo); },
+        { lenta: 850, corte: 9500, final: 290, quente: 75 });   // luz de temperatura acima de 100 °C (escala 40 a 120)
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../versoes.js"></script>
+<script src="../controle.js"></script>
+<script src="../Painel Kadett GLS 98/som.js"></script>
+<script src="../dirigir.js" data-carro="muscle"></script>
+</body>
+</html>

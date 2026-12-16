@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teku</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,500;1,700;1,800&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#0e0f12;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#15181b}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#2f7bff;border-color:#2f7bff;color:#fff}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  /* Teku (no estilo do painel do desenho que ele mandou): carcaça azul, mostrador preto, traços azuis, números brancos itálicos,
+     centro azul-claro aceso com o logo, cunha cinza com a unidade, agulha cor de areia */
+  text{text-anchor:middle;dominant-baseline:central}
+  .num{fill:#fff;font-family:'Exo 2',sans-serif;font-weight:700;font-style:italic}
+  .unid{fill:#e6e6e6;font-family:'Exo 2',sans-serif;font-weight:500;letter-spacing:1px}
+  .tr{stroke:#2f6de0;stroke-linecap:butt}
+  .lamina{fill:#e3a35c}
+  .aroTeku{filter:drop-shadow(0 0 4px #2563eb)}
+  .visor{fill:#121318;stroke:#2a2c33;stroke-width:1.5}.dig{fill:#4aa8ff;font-family:'Exo 2',sans-serif;font-style:italic;font-weight:700;font-variant-numeric:tabular-nums}
+  .aceso .dig{filter:drop-shadow(0 0 6px #2f86ff)}
+  /* turbo: escala em azul aceso, agulha vermelha com brilho, como o manômetro que ele mandou */
+  .tr.turbo{stroke:#2f6de0}.num.turbo,.unid.turbo,.aceso .num.turbo,.aceso .unid.turbo{fill:#4aa8ff}.turboAgulha{fill:#ff2a22;filter:drop-shadow(0 0 3px #ff1a10)}
+  .espia{fill:#2b4596}
+  .espia.on.verde{fill:#35e05a;filter:drop-shadow(0 0 3px #20c040)}
+  .espia.on.vermelha{fill:#ff2a1e;filter:drop-shadow(0 0 3px #ff2010)}.espia.on.ambar{fill:#ffae1e;filter:drop-shadow(0 0 3px #f08000)}
+  .espia.on.azul{fill:#3fb8ff}   /* farol alto: azul quase neon, sem brilho em volta (pedido dele) */
+  /* N2: as letras decalcadas da referência dele, do tamanho de uma luz-espia; acende azul e brilha */
+  .n2{fill:#2b4596}.n2.on{fill:#3fb8ff;filter:drop-shadow(0 0 4px #1f8bff) drop-shadow(0 0 8px #1f6bff)}
+  /* iluminação com o farol ligado: traços, números e centros acendem fluorescentes */
+  .aceso .tr{stroke:#8fd0ff;filter:drop-shadow(0 0 4px #3b8cff) drop-shadow(0 0 9px #2f6dff)}
+  .aceso .num,.aceso .unid{fill:#fff;filter:drop-shadow(0 0 5px #6fb8ff) drop-shadow(0 0 10px #2f86ff)}
+  .aceso .centro{filter:drop-shadow(0 0 20px #4aa8ff) brightness(1.3)}
+  .aceso .aroTeku{filter:drop-shadow(0 0 12px #3b82f6) drop-shadow(0 0 4px #60a5fa)}   /* com o farol, tudo acende fluorescente */
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Teku"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>Acelerador <input id="acel" type="range" min="0" max="100" value="0"><output id="acelO">0%</output></label>
+  <button id="n2" aria-pressed="false">Nitro N2</button>
+  <button id="farolB">Farol: desligado</button>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button data-luz="dir">▶</button><button data-luz="freio">Freio de mão</button><button data-luz="porta">Porta</button><button data-luz="avisos">Avisos</button></span>
+  <label>Comb. <input id="comb" type="range" min="0" max="100" value="70"></label>
+  <label>Temp. <input id="temp" type="range" min="0" max="100" value="45"></label>
+  <button id="zera">Reset</button>
+</div>
+<script src="../Kouki/comum/luzes_cs2.js"></script>
+<script src="simbolos.js"></script>
+<script src="logos.js"></script>
+<script src="comum.js"></script>
+<script>
+// Medidas tiradas da referência (referencias/teku painel.png, 705x390): centro aceso com 0,34 do raio do mostrador, conta-giros
+// com 0,86 do velocímetro e um pouco mais baixo, escalas de -124° a +124°. Aqui sem cortar o conta-giros, em km/h, e com dois
+// relógios a mais: turbo e um duplo de combustível e temperatura. As luzes ficam numa grade à direita.
+const C = {
+  varre: 124,
+  // ocupando a tela toda: velocímetro com a altura inteira, conta-giros com 0,86 dele, os dois pequenos empilhados e as luzes na ponta
+  vel: { x: 658, y: 240, r: 220, max: 300, num: 30, fino: 15, unid: 'KM/H' },
+  rpm: { x: 210, y: 252, r: 190, max: 10000, num: 1000, fino: 500, unid: 'RPM' },
+  turbo: { x: 1016, y: 120, r: 100 }, duplo: { x: 1016, y: 360, r: 100 },
+  luzes: { xs: [1172, 1238], ys: [50, 124, 198, 272, 346], n2: [1205, 426] },
+};
+svg.innerHTML = `<defs>
+  <linearGradient id="carcaca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d4fc4"/><stop offset=".55" stop-color="#1d3a9a"/><stop offset="1" stop-color="#122a76"/></linearGradient>
+  <linearGradient id="nicho" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1d4a"/><stop offset="1" stop-color="#1b3170"/></linearGradient>
+  <radialGradient id="face" cx="50%" cy="50%" r="50%"><stop offset="68%" stop-color="#05070b"/><stop offset="92%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a8a"/></radialGradient>
+  <radialGradient id="aceso" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#e2f4ff"/><stop offset=".5" stop-color="#8cccff"/><stop offset="1" stop-color="#3c8cff"/></radialGradient>
+</defs>`;
+const fundo = el(svg, 'g'), frente = el(svg, 'g'), agulhas = el(svg, 'g');   // frente: os centros acesos; as agulhas e as calotas por cima
+// aro e face com o anel azul por dentro, como o efeito que ele mandou (aro azul com brilho, face escura que clareia em azul na borda)
+const aro = (x, y, r) => { el(fundo, 'circle', { cx: x, cy: y, r: r + 12, fill: '#0b132b', stroke: '#2563eb', 'stroke-width': 3.5, class: 'aroTeku' }); el(fundo, 'circle', { cx: x, cy: y, r, fill: 'url(#face)' }); };
+
+// mostrador do Teku: nicho escuro na carcaça, face preta, cunha cinza embaixo, traços e números, centro aceso com logo e nome
+function mostrador(d, numeros, unid, comLogo) {
+  const { x, y, r } = d, ang = v => -C.varre + (v - (d.min || 0)) / (d.max - (d.min || 0)) * 2 * C.varre, rT = r - 8, rc = r * .34;
+  aro(x, y, r);
+  el(fundo, 'path', { d: setor(x, y, rc - 2, r - 2, 180 - 38, 180 + 38), fill: '#4b4946' });
+  for (let v = d.min || 0; v <= d.max + 1e-9; v += d.fino) { const forte = Math.abs(v / d.num - Math.round(v / d.num)) < 1e-6; traco(fundo, x, y, ang(v), rT - (forte ? 15 : 9), rT, forte ? r * .03 : r * .022); }
+  for (const [v, t] of numeros) { const [nx, ny] = pt(x, y, rT - r * .22, ang(v)); el(fundo, 'text', { x: f(nx), y: f(ny), 'font-size': f(r * .17), class: 'num' }, t); }
+  el(fundo, 'text', { x, y: y + r * .72, 'font-size': f(r * .11), class: 'unid' }, unid);
+  // leitura digital na cunha, acima da unidade (onde ele marcou): visor escuro com o número em azul
+  let dig = null;
+  if (comLogo) { el(fundo, 'rect', { x: f(x - r * .3), y: f(y + r * .45), width: f(r * .6), height: f(r * .16), rx: 4, class: 'visor' });
+    dig = el(fundo, 'text', { x, y: f(y + r * .53), 'font-size': f(r * .12), class: 'dig' }); }
+  const gira = agulha(agulhas, x, y, rT - 4, 'tekuPrincipal');
+  el(frente, 'circle', { cx: x, cy: y, r: rc, fill: 'url(#aceso)', stroke: '#0c1c58', 'stroke-width': 3, class: 'centro' });
+  if (comLogo) { logo(frente, 'tekuLogo', x, y - rc * .62, rc * .95, { fill: '#05070d' });   // logo acima da calota e nome embaixo
+    logo(frente, 'tekuTexto', x, y + rc * .64, rc * 1.05, { fill: '#fff', stroke: '#0b1f6b', 'stroke-width': 3, 'paint-order': 'stroke' }); }
+  return v => { gira(ang(v)); if (dig) dig.textContent = Math.round(Math.max(0, v)); };
+}
+const nums = (d, passo, rotulo = v => v) => { const o = []; for (let v = d.min || 0; v <= d.max + 1e-9; v += passo) o.push([v, rotulo(v)]); return o; };
+const poeVel = mostrador(C.vel, nums(C.vel, 30), 'KM/H', true);
+const poeRpm = mostrador(C.rpm, nums(C.rpm, 1000, v => v / 1000), 'RPM', true);
+// turbo no estilo do manômetro que ele mandou (referencias/turbo estilo.png), com a escala em azul: 0 às 9 horas, pressão de 0 a 2 bar
+// por cima (90° por bar, 2.0 às 3 horas) e vácuo de 0 a -1 bar para baixo, mais apertado; traços finos e densos, números itálicos
+// grandes na pressão e pequenos no vácuo, agulha vermelha reta saindo do eixo
+const T = C.turbo, aTurbo = v => v >= 0 ? -90 + Math.min(2, v) * 90 : -90 + Math.max(-1, v) * 86;
+aro(T.x, T.y, T.r);
+for (let i = -20; i <= 40; i++) { const v = i / 20, forte = i % 10 === 0 || (i < 0 && i % 4 === 0), meio = i % 2 === 0;
+  traco(fundo, T.x, T.y, aTurbo(v), T.r - 4 - (forte ? 15 : meio ? 9 : 6), T.r - 4, forte ? 2.6 : 1.4, 'tr turbo'); }
+for (const v of [0, .5, 1, 1.5, 2]) { const [nx, ny] = pt(T.x, T.y, T.r * .66, aTurbo(v)); el(fundo, 'text', { x: f(nx), y: f(ny), 'font-size': 19, class: 'num turbo' }, v ? v.toFixed(1) : '0'); }
+for (const v of [-.2, -.4, -.6, -.8]) { const [nx, ny] = pt(T.x, T.y, T.r * .7, aTurbo(v)); el(fundo, 'text', { x: f(nx), y: f(ny), 'font-size': 12, class: 'num turbo' }, String(-v)); }
+el(fundo, 'text', { x: T.x + T.r * .56, y: T.y + T.r * .24, 'font-size': 15, class: 'num turbo' }, 'TURBO');
+el(fundo, 'text', { x: T.x + T.r * .1, y: T.y + T.r * .5, 'font-size': 12, class: 'unid turbo' }, 'BAR');
+const giraTurbo = agulha(agulhas, T.x, T.y, T.r - 10, 'tekuAux');
+el(frente, 'circle', { cx: T.x, cy: T.y, r: T.r * .22, fill: 'url(#aceso)', stroke: '#0c1c58', 'stroke-width': 3, class: 'centro' });
+const poeTurbo = v => giraTurbo(aTurbo(v));
+// duplo: combustível na metade da esquerda (E embaixo, F em cima) e temperatura na da direita (C embaixo, H em cima), luz de cada um
+const D = C.duplo;
+aro(D.x, D.y, D.r);
+const aComb = v => -140 + v / 100 * 100, aTemp = v => 140 - v / 100 * 100;   // de 220° a 320° e de 140° a 40° (0 = para cima)
+for (let i = 0; i <= 4; i++) { traco(fundo, D.x, D.y, aComb(i * 25), D.r - (i % 2 ? 14 : 20), D.r - 6, i % 2 ? 2.4 : 3.4); traco(fundo, D.x, D.y, aTemp(i * 25), D.r - (i % 2 ? 14 : 20), D.r - 6, i % 2 ? 2.4 : 3.4); }
+for (const [t, a] of [['E', aComb(0)], ['F', aComb(100)], ['C', aTemp(0)], ['H', aTemp(100)]]) { const [lx, ly] = pt(D.x, D.y, D.r - 34, a); el(fundo, 'text', { x: f(lx), y: f(ly), 'font-size': 17, class: 'num' }, t); }
+// as duas luzes embaixo do eixo, por dentro das letras E e C
+espia(fundo, 'comb', 'comb', 'ambar', D.x - 18, D.y + D.r * .5, 18); espia(fundo, 'quente', 'agua', 'vermelha', D.x + 18, D.y + D.r * .5, 18);
+const giraComb = agulha(agulhas, D.x, D.y, D.r - 10, 'tekuAux'), giraTemp = agulha(agulhas, D.x, D.y, D.r - 10, 'tekuAux');
+el(frente, 'circle', { cx: D.x, cy: D.y, r: D.r * .22, fill: 'url(#aceso)', stroke: '#0c1c58', 'stroke-width': 3, class: 'centro' });
+
+// luzes-espia em grade à direita: setas; farol e ABS; bateria e óleo; injeção e freio de mão; cinto e porta; o N2 embaixo, no meio
+const [xa, xb] = C.luzes.xs, ys = C.luzes.ys;
+espia(fundo, 'esq', 'esq', 'verde', xa, ys[0], 24); espia(fundo, 'dir', 'dir', 'verde', xb, ys[0], 24);
+farol(fundo, xa, ys[1]); espia(fundo, 'abs', 'abs', 'ambar', xb, ys[1], 24);
+espia(fundo, 'bat', 'bat', 'vermelha', xa, ys[2], 24); espia(fundo, 'oleo', 'oleo', 'vermelha', xb, ys[2], 24);
+espia(fundo, 'motor', 'motor', 'ambar', xa, ys[3], 24); espia(fundo, 'freio', 'freio', 'vermelha', xb, ys[3], 24);
+espia(fundo, 'cinto', 'cinto', 'vermelha', xa, ys[4], 24); espia(fundo, 'porta', 'porta', 'vermelha', xb, ys[4], 24);
+// N2 desenhado reto, com o traço quadrado e grosso das letras da referência dele (a foto está em perspectiva: decalcada, ficava torta)
+{ const [cx, cy] = C.luzes.n2, h = 22, t = 5.5, w = 22, g = 6, x0 = cx - w - g / 2, x1 = cx + g / 2, y0 = cy - h / 2, y1 = cy + h / 2, m = cy - t / 2;
+  const N = `M${x0},${y1}V${y0}H${x0 + t}L${x0 + w - t},${y1 - t * 1.6}V${y0}H${x0 + w}V${y1}H${x0 + w - t}L${x0 + t},${y0 + t * 1.6}V${y1}Z`;
+  const D = `M${x1},${y0}H${x1 + w}V${m + t}H${x1 + t}V${y1 - t}H${x1 + w}V${y1}H${x1}V${m}H${x1 + w - t}V${y0 + t}H${x1}Z`;
+  ESPIAS.n2 = el(fundo, 'path', { d: N + D, class: 'n2' }); }
+
+iniciar(E => { poeVel(E.vel); poeRpm(E.rpm); poeTurbo(E.turbo); giraComb(aComb(E.comb)); giraTemp(aTemp(E.temp)); },
+        { lenta: 900, corte: 9700, final: 290, quente: 62.5 });   // luz de temperatura acima de 100 °C (escala 50 a 130)
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../versoes.js"></script>
+<script src="../controle.js"></script>
+<script src="../Painel Nissan Silvia S15/som-r.js"></script>
+<script src="../dirigir.js" data-carro="teku"></script>
+</body>
+</html>

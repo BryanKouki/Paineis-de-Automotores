@@ -14,12 +14,13 @@ svg#p{flex:1;min-height:0;width:100%}
 button,select{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
 button[aria-pressed=true]{background:var(--c,#ffc56e);color:#111;border-color:var(--c,#ffc56e)}
 
-.housing{transition:filter .4s}
-.lit .housing{filter:brightness(.3)}
-.face{fill:url(#face)}
-.lit .face{fill:url(#faceLit)}
-.shade{fill:url(#shade);pointer-events:none}
-.hole{fill:#1b2c47}
+/* aros, faces, fendas e janelas vêm da imagem renderizada; aqui as formas ficam só como gabarito do desenho */
+.fundo{transition:filter .4s}
+.lit .fundo{filter:brightness(.36)}
+.face,.hole,.slot,.drum .dwin,.bloco,#carcaca *{fill:none;stroke:none}
+.lit .sombraBorda{opacity:0}
+/* a sombra da borda de cima também cai sobre as marcas impressas */
+.sombraBorda{fill:url(#borda);pointer-events:none}
 .marks{transition:filter .4s;opacity:.999}
 .marks text{text-rendering:geometricPrecision;fill:#eef1f4;stroke:none;font:italic 700 26.5px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central;transition:fill .4s,stroke .4s}
 .marks text.m{font-size:19px}
@@ -39,20 +40,28 @@ button[aria-pressed=true]{background:var(--c,#ffc56e);color:#111;border-color:va
 .marks .low .icf{fill:#ff3b30!important}
 .marks .low .ic{stroke:#ff3b30!important}
 .marks .low{filter:drop-shadow(0 0 4px #ff3b30)}
-.needle{fill:#eeede4;stroke:#b9b6a6;stroke-width:.5;transition:transform .25s ease-out;filter:drop-shadow(1.5px 3px 2px #0009)}
+.needle{transition:transform .25s ease-out}
+.needle .fe{fill:color-mix(in srgb,#f4f2e8 var(--fe),#b5b2a2)}
+.needle .fd{fill:color-mix(in srgb,#f4f2e8 var(--fd),#b5b2a2)}
+/* a sombra fica fora do grupo que gira: cai sempre para baixo */
+.sombra{filter:drop-shadow(0 5px 2.5px #000b)}
 .drum{opacity:.999}
-.drum .dwin{fill:#0c0e11}
+.drum .vao{stroke:#000;stroke-width:1.6}
 .drum text{fill:#ecece6;font:19px Arial,Helvetica,sans-serif;text-anchor:middle}
 .drum .tenth rect{fill:#cbc8ab}
 .drum .tenth text{fill:#16181a}
 /* luzes-espia: quem acende é o fundo da janela; o símbolo fica escuro por cima */
-.slot{stroke:#262b31;stroke-width:2}
 .lamp .bg{fill:var(--off,transparent)}
 .lamp .sym{fill:#0b0c0e;stroke:#0b0c0e;opacity:.55;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .lamp .sym text{font:700 10px Arial,sans-serif;text-anchor:middle;dominant-baseline:central;stroke-width:.4}
 .lamp.on .bg{fill:var(--c);filter:drop-shadow(0 0 5px var(--c))}
+.lz{fill:url(#lente);opacity:0}
+.lamp.on .lz{opacity:1}
+.slot~.lamp:not(.on):not(.simb) .sym{fill:#3b4147;stroke:#3b4147;opacity:1}
 .lamp.on .sym{opacity:.9}
 .lamp.on.blink .bg{animation:bl .7s steps(1) infinite}
+.lamp.on.blink .lz{animation:blz .7s steps(1) infinite}
+@keyframes blz{50%{opacity:0}}
 @keyframes bl{50%{fill:var(--off,transparent);filter:none}}
 /* espia sem janela: o próprio símbolo acende */
 .lamp.simb .sym{fill:var(--c);stroke:var(--c);opacity:.12}

@@ -17,17 +17,12 @@ button[aria-pressed=true]{background:var(--c,#ffc56e);color:#111;border-color:va
 /* de dia: marcas brancas; acesas (noite): amarelo-claro, como nas fotos. Números em Arial negrito itálico, como na arte do mostrador */
 svg{--marca:#f2f2ef}
 svg.lit{--marca:#ffd47a}
-/* placa prateada; janelas e barras rebaixadas (a sombra e o lábio vêm do filtro). De noite a placa fica no escuro (fotos de noite) */
-.placa{fill:url(#vPlaca);stroke:#55585c;stroke-width:1.2;transition:filter .4s}
-.lit .placa{filter:brightness(.3)}
-.face{fill:url(#vFace)}
+/* as peças aparecem na imagem renderizada (fundo*.webp, Vectra B CD Challenge/scripts/material.py); estas formas são só o gabarito dela */
+.fundo,.cuboImg{transition:filter .4s}
+.lit .fundo,.lit .cuboImg{filter:brightness(.3)} /* de noite a placa fica no escuro (fotos de noite) */
+.placa,.face,.barra,.lcd,.pinoBase,.cubo,.lente,.vedacao,.recesso,.aba,.furoAba,.contato{fill:none;stroke:none}
 .sombra{fill:#000;pointer-events:none;transition:opacity .4s}
-.lit .sombra{opacity:.4}
-.barra{fill:#2c2e31}
-.pinoBase{fill:url(#vPinoBase);stroke:#606367;transition:filter .4s}
-.pinoAnel{fill:none;stroke:#7d8084;opacity:.8}
-.lit .pinoBase,.lit .pinoAnel{filter:brightness(.3)}
-.lit .face,.lit .barra{fill:#1b1c1e}
+.lit .sombra{opacity:0}
 .marks{opacity:.999;transition:filter .4s}
 .marks text{text-rendering:geometricPrecision;fill:var(--marca);font:italic 700 18.5px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central;transition:fill .4s}
 .marks text.p{font-size:10.5px}
@@ -38,25 +33,29 @@ svg.lit{--marca:#ffd47a}
 .marks .vermf{fill:#e8322a}
 .marks .azulf{fill:#2fb6e0}
 .lit .marks{filter:drop-shadow(0 0 2px #ffb347)}
-.needle{fill:#fbfcf8;filter:drop-shadow(.6px 1.2px .8px #0008);transition:fill .4s}
-.lit .needle{fill:#fff3e2}
-.contrapeso{fill:#141517;filter:drop-shadow(.6px 1.2px .8px #0008)}
-.cubo{fill:url(#vCubo);stroke:#17181a}
+/* duas faces: o claro de cada uma depende do ângulo (rot); a sombra fica fora do grupo que gira e cai sempre para baixo */
+.needle{--claro:#fbfcf8;--escuro:#c9cac2;fill:var(--claro)}
+.needle.fe{fill:color-mix(in srgb,var(--claro) var(--fe),var(--escuro))}
+.needle.fd{fill:color-mix(in srgb,var(--claro) var(--fd),var(--escuro))}
+.lit .needle{--claro:#fff3e2;--escuro:#f0dcc0}
+.cai{filter:drop-shadow(0 2px 1.3px #000a)}
+.contrapeso{fill:#2a2c2f}
+.lit .contrapeso{fill:#0e0f10}
+.cuboImg{filter:drop-shadow(0 2.4px 2px #000b)}
+.lit .cuboImg{filter:brightness(.3)}
 #nRpm,#nVel,#nTemp,#nComb{transition:transform .25s ease-out}
 /* luzes: só o símbolo acende, na cor dele; apagado não aparece (foto de dia) */
 .luz .simb,.luz .vt{fill:var(--c);opacity:0}
 .luz .vt{font:700 9.5px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central}
 .luz.on .simb,.luz.on .vt{opacity:1;filter:drop-shadow(0 0 2.5px var(--c))}
 .luz.on.blink .simb,.luz.on.blink .seta{animation:bl .7s steps(1) infinite}
-@keyframes bl{50%{fill:#2c2e31;filter:none}}
-/* setas: rebaixos pretos na placa; acesas, verdes */
-.seta{fill:#2c2e31;filter:url(#vFundoP)}
+@keyframes bl{50%{fill:transparent;filter:none}}
+/* setas: rebaixos pretos na placa (na imagem); acesas, verdes */
+.seta{fill:transparent}
 .luz.on .seta{fill:var(--c);filter:drop-shadow(0 0 4px var(--c))}
-/* visor de cristal líquido: segmentos âmbar; os apagados quase não aparecem */
-.lcd{fill:#8d8c7d;transition:fill .4s}
-.lit .lcd{fill:#2a1a08}
+/* visor escuro, como nas fotos 18 e 23: segmentos âmbar; os apagados quase não aparecem */
 .seg{fill:#e8902a}
-.seg.off{fill:#000;opacity:.06}
+.seg.off{fill:#fff;opacity:.035}
 .lit .seg{fill:#ffb347}
 .km{font:italic 700 11px Arial,Helvetica,sans-serif;fill:#e8902a}
 .lit .km{fill:#ffb347}
