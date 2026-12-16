@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Diesel Digital</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Encode+Sans:wdth,wght@100..125,400..700&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<link rel="stylesheet" href="../comum/arco.css">
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Diesel Digital"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script src="../comum/arco.js"></script>
+<script>
+// Kouki Diesel Digital: a tela de uma picape atual. O giro é um arco que atravessa a tela inteira, com a luz âmbar varrendo até o ponto do giro e a
+// faixa verde onde o diesel rende (1500 a 2500); velocidade enorme no meio; turbo, óleo, água e combustível dos lados. O desenho é o comum/arco.js.
+const desenha = painelArco({
+  giro: { max: 5000, verm: 4200, eco: [1500, 2500] }, ponta: true,
+  aneis: [['boost', { nome: 'BOOST', un: 'bar', min: 0, max: 3, lim: 2.5, dec: 1 }], ['oleoP', { nome: 'OIL', un: 'bar', min: 0, max: 8, lim: 1, abaixo: 1, dec: 1 }],
+    ['agua', { nome: 'WATER', un: '°C', min: 50, max: 130, lim: 110, dec: 0 }], ['comb', { nome: 'FUEL', un: '%', min: 0, max: 100, lim: 12.5, abaixo: 1, dec: 0 }]],
+  lados: [['oleoT', 'OIL °C', 0], ['volts', 'BATT V', 1]], luzesE: ['esq', 'baixo', 'alto', 'neblina', 'vela', 'freio'], luzesD: ['bat', 'oleo', 'agua', 'comb', 'motor', 'dir'],
+});
+
+liga({
+  inicial: { rpm: 0, vel: 0, boost: 0, oleoP: 0, agua: 50, comb: 70, oleoT: 50, volts: 12.4 },
+  ctl: [['rpm', 'RPM', 0, 5000, 50], ['vel', 'km/h', 0, 200], ['boost', 'Turbo bar', 0, 3, .05], ['oleoP', 'Óleo bar', 0, 8, .1], ['agua', 'Água °C', 50, 130], ['comb', 'Comb. %', 0, 100], ['oleoT', 'Óleo °C', 50, 150], ['volts', 'Bateria V', 10, 16, .1]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'freio', 'vela', 'avisos'],
+  rel: { N: 0, 1: .0095, 2: .0165, 3: .026, 4: .0365, 5: .0455, 6: .054 },
+  motor: { corte: 3400, volta: 1900, sobe: 36, extra: e => { e.boost = Math.max(0, Math.min(2.1, (e.rpm - 1200) / 700)); e.oleoP = 1.4 + e.rpm / 1100; e.agua = Math.min(88, e.agua + .06); e.oleoT = Math.min(100, e.oleoT + .04); e.volts = 14.1; } },
+  acesa: e => ({ oleo: e.rpm > 0 && e.oleoP < 1, agua: e.agua >= 110, comb: e.comb <= 12.5 }),
+  desenha,
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Kadett GLS 98/som.js"></script>
+<script src="../../dirigir.js" data-carro="diesel"></script>
+</body>
+</html>

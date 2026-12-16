@@ -23,7 +23,7 @@
 <script>
 // mesma disposição do painel original, ampliada 2x e centralizada na tela
 Astra.build({
-  target: document.getElementById('painel'),
+  target: document.getElementById('painel'), fundo: 'fundo_dashboard.webp',
   place: Object.fromEntries(Object.entries(Astra.PLACE).map(([k, [x, y]]) => [k, [(x - 600) * 2 + 960, (y - 258) * 2 + 360, 2]])),
 });
 </script>

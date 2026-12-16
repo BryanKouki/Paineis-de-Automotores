@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki 125cc</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wdth,wght@0,75..100,600..700;1,75..100,600&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--marca:#eeeeea;--verm:#d0302b;--fio:#7b7d81;--luz:#eefaff;--halo:rgba(140,215,255,.40)}
+  svg#p text{font-family:'Open Sans',sans-serif;font-weight:700}
+  svg#p .marcas text.c,svg#p .marcas text.v{font-style:italic;font-weight:600;font-stretch:84%;stroke:none}
+  .marcas .sep{stroke:#101011;stroke-width:1.6}.marcas .leque{fill:#4b4c52}.marcas .nivel{fill:#c9d7e2}svg.lit .marcas .nivel{fill:#c4efff}
+  svg#p .marcas text.g{fill:#8d8f93;font-weight:600}svg#p .marcas text.g.atual,svg#p.lit .marcas text.g.atual{fill:#fff;font-weight:700}svg#p.lit .marcas text.g:not(.atual){fill:#7f98a3}
+  .rot{letter-spacing:.14em}
+  svg#p .sym text,.sym path{fill:#f1f1ec}svg#p .sym.on text,.sym.on path{fill:#0b0f12}
+  svg#p .rolos text{font-family:Arial,Helvetica,sans-serif;font-weight:400;fill:#f0f0ea}
+  .acesa{opacity:0;transition:opacity .08s}.acesa.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki 125cc"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki 125cc: o painel da moto popular de 125 (duas cápsulas, faixa vermelha em blocos, escala das marchas, hodômetro de rolinhos, três lentes
+// coloridas e combustível em leque), com a velocidade na escala de um carro, sem conta-giros. As peças são imagens de scripts/cc125_quadro.py.
+quadro();
+const k = 192 / 138, VC = [236, 240], LC = [1044, 240], A0 = -120, A1 = 120, VMAX = 220;   // k: medida da moto -> medida daqui
+const REL = { N: 0, 1: .0072, 2: .0125, 3: .0185, 4: .0245, 5: .030 };
+// ---- velocímetro ----
+const aV = v => A0 + (A1 - A0) * v / VMAX;
+el(marcas, 'path', { class: 'z', d: setor(...VC, 177, 188, A0 - 3, A1 + 3) });
+for (let v = 0; v <= VMAX; v += 5) { const [p, r] = [pt(...VC, 176, aV(v)), pt(...VC, 189, aV(v))]; el(marcas, 'line', { class: 'sep', x1: f(p[0]), y1: f(p[1]), x2: f(r[0]), y2: f(r[1]) }); }
+const ANG = { vel: escala(...VC, { min: 0, max: VMAX, a0: A0, a1: A1, rT: 172, passo: 10, maior: 20, L: [13, 13, 9], W: [4.2, 4.2, 2.6], folga: 8, fonte: 30, larg: .25, rotulo: v => v % 20 ? null : String(v) }) };
+// até onde cada marcha vai (a escala de dentro); o número da marcha engatada fica aceso
+el(marcas, 'path', { class: 'fio', d: setor(...VC, 73.4, 74.6, aV(0) + 12, aV(REL[5] * 6500)) });
+const gMarcha = [1, 2, 3, 4, 5].map(m => { const a = aV(REL[m] * 6500), [p, r] = [pt(...VC, 74, a), pt(...VC, 80, a)]; el(marcas, 'path', { class: 'fio', d: setor(...VC, 74, 81, a - .7, a + .7) }); const [x, y] = pt(...VC, 91, a); return el(marcas, 'text', { x: f(x), y: f(y), class: 'g', 'font-size': 17 }, m); });
+el(marcas, 'text', { x: VC[0], y: VC[1] + 126, 'font-size': 25 }, 'km/h');
+const rOdo = rolos(VC[0], VC[1] + 74, 6, 25.6, 34, 25, true);
+
+// ---- cápsula da direita: lentes e combustível ----
+const imgLentes = { neutro: -60, seta: 0, alto: 60 }, LENTE = {}, LR = 95 * k;
+const gL = el(vivo, 'g'); for (const [id, t] of [['neutro', 'NEUTRAL'], ['seta', 'TURN'], ['alto', 'HI-BEAM']]) { const a = imgLentes[id];
+  el(gL, 'clipPath', { id: 'c_' + id }).innerHTML = `<path d="M${LC}L${pt(...LC, 260, a - 30).map(f)}L${pt(...LC, 260, a + 30).map(f)}Z"/>`;
+  const acesa = el(gL, 'image', { class: 'acesa', href: 'lentes.webp', x: 800, width: 480, height: 480, 'clip-path': `url(#c_${id})` });
+  const s = el(vivo, 'g', { class: 'sym', transform: `translate(${pt(...LC, LR, a).map(f)})` });
+  if (id === 'neutro') el(s, 'text', { 'font-size': 27, y: 1 }, 'N');
+  else if (id === 'seta') for (const [d, x] of [['esq', -15], ['dir', 15]]) el(s, 'path', { d: LUZES[d].d, transform: `translate(${x},0) scale(.22)` });
+  else el(s, 'path', { d: LUZES.alto.d, transform: 'scale(.2)' });
+  const [p, r] = [pt(...LC, 157, a - 50), pt(...LC, 157, a + 50)]; el(fundo, 'path', { id: 'arco_' + id, fill: 'none', d: `M${p.map(f)}A157,157 0 0 1 ${r.map(f)}` });
+  el(marcas, 'text', { class: 'rot', 'font-size': 16, style: 'dominant-baseline:auto' }).innerHTML = `<textPath href="#arco_${id}" startOffset="50%">${t}</textPath>`;
+  LENTE[id] = on => { acesa.classList.toggle('on', on); s.classList.toggle('on', on); }; }
+const PIVO = 118, gC = el(marcas, 'g', { transform: `translate(${LC}) scale(${k})` });
+const faixa = (a, b, cls) => { const x = (g, y) => f((PIVO - y) * Math.tan(rad(g))); return el(gC, 'path', { class: cls, d: `M${x(a, 33.5)},33.5H${x(b, 33.5)}L${x(b, 66)},66H${x(a, 66)}Z` }); };
+el(gC, 'path', { class: 'leque', d: 'M-65,32H65L115,76.3L86,66H-86L-115,76.3Z' }); faixa(-26.6, 37, 'nivel');
+// o vermelho da reserva leva a própria posição: o liga() muda os .z de grupo, para fora deste
+marcas.appendChild(faixa(-37, -26.6, 'z')).setAttribute('transform', `translate(${LC}) scale(${k})`);
+for (const a of [-17.5, 0, 17.5]) el(gC, 'line', { class: 'sep', x1: f((PIVO - 33.5) * Math.tan(rad(a))), y1: 33.5, x2: f((PIVO - 66) * Math.tan(rad(a))), y2: 66 });
+for (const [x, t] of [[-58, 'E'], [58, 'F']]) el(gC, 'text', { x, y: 55, 'font-size': 14 }, t);
+ANG.comb = v => -35 + 70 * Math.min(100, Math.max(0, v)) / 100;
+el(marcas, 'text', { x: LC[0], y: LC[1] + 163, 'font-size': 22 }, 'FUEL'); icone('comb', LC[0], LC[1] + 126, .24, '#e4e4de');
+
+// ---- luzes entre as cápsulas ----
+[['bat', 504, 294], ['oleo', 504, 350], ['agua', 504, 406], ['freio', 776, 294], ['motor', 776, 350], ['baixo', 776, 406]].forEach(([id, x, y]) => icone(id, x, y, .22, '#3f4045'));
+
+// ---- ponteiros ----
+const VERM = '#e8442e', P = { vel: ponteiro(...VC, 178, 46, 3.6, 22, VERM) };
+P.comb = ponteiro(LC[0], LC[1] + PIVO * k, 96 * k, 0, 2.8, 0, VERM);   // o eixo fica atrás da tampa: o recorte esconde o resto
+el(fundo, 'clipPath', { id: 'cTampa' }).innerHTML = `<rect x="900" y="200" width="300" height="${f(LC[1] + 66.5 * k - 200)}"/>`;
+el(vivo, 'g', { 'clip-path': 'url(#cTampa)' }).appendChild(P.comb.g); const sC = sombras.lastChild; el(sombras, 'g', { 'clip-path': 'url(#cTampa)' }).appendChild(sC);
+
+liga({
+  inicial: { rpm: 0, vel: 0, comb: 70 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, VMAX], ['comb', 'Comb. %', 0, 100]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'freio', 'avisos'], rel: REL,
+  motor: { corte: 6400, volta: 4200, sobe: 70, extra: () => {} },
+  acesa: e => ({ comb: e.comb <= 12 }),
+  desenha: e => { for (const n in P) P[n](ANG[n](e[n])); rOdo(e.odo); gMarcha.forEach((t, i) => t.classList.toggle('atual', e.marcha === i + 1));
+    const pisca = q.has('parado') || Math.floor(Date.now() / 400) % 2 === 0; LENTE.neutro(e.marcha === 'N' && e.rpm > 0); LENTE.seta(!!((e.luzes.esq || e.luzes.dir) && pisca)); LENTE.alto(!!e.luzes.alto); },
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Corsa GLS Millenium Super com conta giros/som.js"></script>
+<script src="../../dirigir.js" data-carro="popular"></script>
+</body>
+</html>

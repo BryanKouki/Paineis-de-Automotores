@@ -1,7 +1,7 @@
 /* Corsa GT Spec: página e controles (como nos outros painéis) e o botão de regulagem do turbo KOUKI */
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:#000;color:#dde;font:13px system-ui,sans-serif}
-svg#p,svg#tela{flex:1;min-height:0;width:100%;display:block}
+svg#p{flex:1;min-height:0;width:100%;display:block}
 #ctl{position:relative;min-height:126px;box-sizing:border-box;padding:10px 16px;background:#15181b}
 /* o miolo da ignição (controle.js) pede 136 px de cada lado; aqui o regulador KOUKI fica à esquerda dele e precisa de mais */
 body #ctl{padding-left:250px;padding-right:250px}
@@ -21,3 +21,7 @@ button[aria-pressed=true]{background:#ffc56e;color:#111;border-color:#ffc56e}
 #kouki .kM{font:italic 900 12px Arial,Helvetica,sans-serif;fill:#4a4e53;text-anchor:middle;letter-spacing:.5px}
 /* pressão regulada: embaixo do regulador, fora dele */
 #kV{position:absolute;right:144px;bottom:0;width:84px;text-align:center;font:600 11px system-ui,sans-serif;color:#c9ccd0;min-width:0}
+/* o painel ocupa a tela até a borda: o canto do controle.js (som, comandos, marcha, avisos) e a versão vão para a esquerda dos controles */
+#canto{top:auto!important;right:auto!important;left:16px;bottom:44px;flex-direction:row-reverse}
+#versao{top:auto!important;right:auto!important;left:16px;bottom:16px}
+#teclasLista{top:auto!important;right:auto!important;left:10px;bottom:134px;max-height:calc(100vh - 160px)!important}

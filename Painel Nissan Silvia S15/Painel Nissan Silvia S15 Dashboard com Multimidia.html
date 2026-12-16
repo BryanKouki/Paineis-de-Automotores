@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Nissan Silvia S15 Dashboard com Multimidia</title>
+<link rel="stylesheet" href="silvia.css">
+</head>
+<body data-tela="1">
+<!-- tela retangular 1920x720 com a multimídia no meio. O painel é desenhado uma vez, escondido, e mostrado em pedaços com <use>,
+     recortados em volta de cada mostrador e de cada grupo de luzes. Dirigindo pelo teclado ou controle -->
+<svg id="tela" viewBox="0 0 1920 720" role="img" aria-label="Painel Nissan Silvia S15 Dashboard com Multimidia">
+  <defs><svg id="p" width="600" height="225" viewBox="-300 -112.5 600 225"></svg></defs>
+  <rect width="1920" height="720" fill="#0b0c0e"/>
+  <g id="pedacos"></g>
+  <g id="mm"></g>
+</svg>
+<div id="ctl"></div>
+<script src="../versoes.js"></script><!-- etiqueta da versão no canto; sem o arquivo, a página abre igual -->
+<script src="../controle.js"></script><!-- teclado e controle; sem o arquivo, a página abre igual -->
+<script src="silvia-versao.js"></script><!-- Spec S ou Spec R, e o som do motor dela -->
+<script src="silvia-simbolos.js"></script>
+<script src="silvia-algarismos.js"></script>
+<script src="silvia.js"></script>
+<script src="silvia-ui.js"></script>
+<script src="multimidia.js"></script>
+<script>
+// pedaços: [recortes no painel (círculos [x, y, raio]), ponto do painel, ponto na tela, escala]. Como no carro: velocímetro à
+// esquerda, conta-giros à direita; combustível e temperatura (com as luzes) embaixo à direita, os casulos das luzes embaixo de cada lado
+const CASULOS = s => [[-132.7 * s, -72.6], [-88.8 * s, -80.8], [-109.3 * s, -51.8]].map(([x, y]) => [x, y, 15]);
+const PEDACOS = [
+  [[[-189.8, 21.95, 91]], [-189.8, 21.95], [282, 262], 2.4],   // velocímetro
+  [[[0, 0, 101]], [0, 0], [1638, 262], 2.15],                  // conta-giros
+  [[[189.8, 21.95, 91]], [189.8, 21.95], [1765, 612], 1.15],   // combustível, temperatura e luzes
+  [CASULOS(1), [-110.3, -68.4], [470, 628], 1.6],               // casulos da esquerda (porta, seta, cinto)
+  [CASULOS(-1), [110.3, -68.4], [1450, 628], 1.6],              // casulos da direita (seta, farol alto, airbag)
+];
+// o <svg id="p"> tem a origem no meio (viewBox), então o ponto do painel vira (x + 300, y + 112.5) dentro dele
+const X = x => x + 300, Y = y => y + 112.5;
+document.getElementById('pedacos').innerHTML = PEDACOS.map(([recortes, [ax, ay], [x, y], s], i) =>
+  `<clipPath id="pc${i}">${recortes.map(([cx, cy, r]) => `<circle cx="${X(cx)}" cy="${Y(cy)}" r="${r}"/>`).join('')}</clipPath>` +
+  `<g transform="translate(${x},${y}) scale(${s}) translate(${-X(ax)},${-Y(ay)})" clip-path="url(#pc${i})"><use href="#p"/></g>`).join('');
+Multimidia.build({ target: document.getElementById('mm'), contato: 'Keiichi Tsuchiya', tema: { cartao: '#1c1e22', borda: '#34373d', botao: '#2e3137', sub: '#a9adb4', rua: '#2b2e34', mapa: '#14161a', acento: '#ff6a2a', capa: ['#d9dadc', '#2b2e34'] } });
+</script>
+</body>
+</html>

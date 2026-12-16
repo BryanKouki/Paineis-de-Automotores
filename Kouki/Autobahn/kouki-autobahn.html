@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Autobahn</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--marca:#eceef0;--verm:#e0251a;--fio:#8a8f97;--luz:#fff;--halo:rgba(190,215,255,.36)}
+  svg#p text{font-family:'Hind',sans-serif;font-weight:500}
+  svg#p .marcas text.rot{font-weight:400;fill:#a4a8ae}
+  .tela text{font-variant-numeric:tabular-nums}svg#p .tela .rot{fill:#9aa0a8;font-weight:400}.tela line{stroke:#3a3e44}svg#p .tela .ini{text-anchor:start}svg#p .tela .fim{text-anchor:end}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Autobahn"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki Autobahn: a disposição do grupo VW (Golf, Audi): conta-giros, tela de informações, velocímetro; água e combustível dentro dos mostradores,
+// embaixo. As peças são a imagem de scripts/autobahn_quadro.py. Na tela, só o que a Ghost recebe do carro. Textos em inglês.
+quadro();
+const TC = [236, 240], VC = [1044, 240], SUB = 116;
+const GR = { rT: 200, L: [20, 13, 8], W: [4, 2.2, 1.4], folga: 8, a0: -130, a1: 130, min: 0, larg: .27 };
+const ANG = {
+  rpm: escala(...TC, { ...GR, max: 8000, passo: 250, medio: 500, maior: 1000, verm: 6500, banda: 6, fonte: 42, rotulo: v => v % 1000 ? null : String(v / 1000) }),
+  vel: escala(...VC, { ...GR, max: 280, passo: 5, medio: 10, maior: 20, fonte: 25, rotulo: v => v % 20 ? null : String(v) }),
+};
+// água e combustível: escala pequena com ponteiro próprio, no disco rebaixado
+const PQ = { rT: 46, L: [9, 5, 5], W: [2.6, 1.4, 1.4], folga: 4, fonte: 15, a0: -90, a1: 90, larg: .27 };
+ANG.agua = escala(TC[0], TC[1] + SUB, { ...PQ, min: 50, max: 130, passo: 10, maior: 40, verm: 115, banda: 3.5, rotulo: () => null });
+ANG.comb = escala(VC[0], VC[1] + SUB, { ...PQ, min: 0, max: 100, passo: 12.5, maior: 50, verm: 12.5, abaixo: 1, banda: 3.5, rotulo: () => null });
+for (const [c, t] of [[TC, ['50', '90', '130']], [VC, ['0', '1/2', '1/1']]]) [[-40, 14], [0, -59], [40, 14]].forEach(([dx, dy], i) => el(marcas, 'text', { x: c[0] + dx, y: c[1] + SUB + dy, 'font-size': 16 }, t[i]));
+for (const c of [TC, VC]) el(marcas, 'path', { class: 'fio', d: setor(...c, 200.6, 201.6, -130, 130) });   // o fio que liga os traços por fora
+el(marcas, 'text', { x: TC[0], y: 166, class: 'rot', 'font-size': 18 }, '1/min ×1000'); el(marcas, 'text', { x: VC[0], y: 166, class: 'rot', 'font-size': 18 }, 'km/h');
+
+// ---- tela do meio: velocidade, leituras do motor, marcha, parcial e total ----
+const tela = el(vivo, 'g', { class: 'tela' }), X0 = 518, X1 = 762;
+const velTxt = el(tela, 'text', { x: 640, y: 160, 'font-size': 92, style: 'font-weight:600' }); el(tela, 'text', { x: 640, y: 216, class: 'rot', 'font-size': 17 }, 'km/h');
+for (const y of [234, 330]) el(tela, 'line', { x1: X0, x2: X1, y1: y, y2: y });
+const LEIT = [['OIL TEMP', 'oleoT', 0, '°C'], ['BOOST', 'boost', 1, 'bar'], ['BATTERY', 'volts', 1, 'V']].map(([t, k, d, u], i) => { const y = 254 + i * 28.5;
+  el(tela, 'text', { x: X0, y, class: 'rot ini', 'font-size': 17 }, t); el(tela, 'text', { x: 728, y, class: 'rot ini', 'font-size': 17 }, u); return [k, d, el(tela, 'text', { x: 718, y, class: 'fim', 'font-size': 24 })]; });
+el(tela, 'rect', { x: 617, y: 342, width: 46, height: 46, fill: '#c9231a' }); const marchaTxt = el(tela, 'text', { x: 640, y: 367, 'font-size': 38, style: 'font-weight:600' });
+el(tela, 'text', { x: 560, y: 351, class: 'rot', 'font-size': 14 }, 'TRIP km'); el(tela, 'text', { x: 720, y: 351, class: 'rot', 'font-size': 14 }, 'ODO km');
+const tripTxt = el(tela, 'text', { x: 560, y: 376, 'font-size': 23 }), odoTxt = el(tela, 'text', { x: 720, y: 376, 'font-size': 23 });
+
+// ---- ponteiros e luzes ----
+const P = { agua: ponteiro(TC[0], TC[1] + SUB, 41, 9, 2.2, 8), comb: ponteiro(VC[0], VC[1] + SUB, 41, 9, 2.2, 8), rpm: ponteiro(...TC, 190, 40, 4.4, 24), vel: ponteiro(...VC, 190, 40, 4.4, 24) };
+fileira(['esq', 'baixo', 'alto', 'neblina', 'dir'], 640, 44, 70, .2, '#3c3f45'); fileira(['freio', 'bat', 'oleo', 'motor', 'desemb'], 640, 452, 70, .2, '#3c3f45');
+icone('agua', TC[0], TC[1] + SUB + 27, .13, '#4a4d53'); icone('comb', VC[0], VC[1] + SUB + 27, .13, '#4a4d53');
+
+liga({
+  inicial: { rpm: 0, vel: 0, agua: 50, comb: 70, oleoT: 50, boost: 0, volts: 12.4 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, 280], ['agua', 'Água °C', 50, 130], ['comb', 'Comb. %', 0, 100], ['oleoT', 'Óleo °C', 50, 150], ['boost', 'Turbo bar', -1, 2, .05], ['volts', 'Bateria V', 10, 16, .1]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'desemb', 'freio', 'avisos'],
+  rel: { N: 0, 1: .0082, 2: .0142, 3: .0205, 4: .0272, 5: .0335, 6: .0395 },
+  motor: { corte: 6600, volta: 4300, sobe: 90, extra: e => { e.boost = Math.min(1.2, -.6 + e.rpm / 2600); e.agua = Math.min(90, e.agua + .06); e.oleoT = Math.min(102, e.oleoT + .04); e.volts = 14.1; } },
+  acesa: e => ({ agua: e.agua > 115, comb: e.comb <= 12.5 }),
+  desenha: e => { for (const k in P) P[k](ANG[k](e[k])); velTxt.textContent = Math.round(e.vel); marchaTxt.textContent = e.marcha; tripTxt.textContent = e.trip.toFixed(1); odoTxt.textContent = Math.floor(e.odo);
+    for (const [k, d, t] of LEIT) t.textContent = e[k].toFixed(d).replace('-0.0', '0.0').replace('-', '−'); },
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Vectra B CD Challenge/som.js"></script>
+<script src="../../dirigir.js" data-carro="alemao"></script>
+</body>
+</html>

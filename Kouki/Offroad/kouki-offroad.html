@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Offroad Retro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#0e0f12;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#15181b}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#d98a1c;border-color:#d98a1c;color:#111}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  /* paleta: mostradores pretos foscos, marcações brancas, ponteiros laranja (anos 90) */
+  svg#p{--aro1:#3a3b3f;--aro2:#141416;--face1:#1b1b1d;--face2:#0d0d0e;--marca:#f2f1ec;--vermelho:#e0261c;--ponteiro:#ff5a1a;--capa:#151516;
+    --apagado:#2c2c30;--verde:#35d455;--ambar:#f5a21e;--lcd:#a3b47c;--lcdTinta:#0f140a;--lcdApagado:#98a972}
+  /* farol ligado: lâmpadas verdes atrás do acetato e do LCD (o padrão dos utilitários japoneses da época); o resto escurece */
+  svg#p.lit{--marca:#a6f7c2;--vermelho:#ff4634;--ponteiro:#ff6a2a}
+  #quadro,.marcas,.lamina{transition:filter .35s}.marcas *,.simb{transition:stroke .35s,fill .35s}
+  svg.lit #quadro{filter:brightness(.62)}svg.lit .marcas{filter:drop-shadow(0 0 2px rgba(60,230,130,.55)) drop-shadow(0 0 8px rgba(40,210,110,.35))}svg.lit .marcas.quente{filter:drop-shadow(0 0 2px rgba(255,70,45,.6)) drop-shadow(0 0 8px rgba(255,40,20,.45))}svg.lit .lamina{filter:brightness(1.15)}
+  .lcdLuz{fill:#b4f58a;opacity:0;transition:opacity .35s}svg.lit .lcdLuz{opacity:.62}
+  .marca{stroke:var(--marca);stroke-linecap:butt;fill:none}.marca.vermelho{stroke:var(--vermelho)}
+  .faixa{fill:var(--vermelho)}
+  text{font-family:'Barlow Semi Condensed',sans-serif;fill:var(--marca);text-anchor:middle;dominant-baseline:central;font-weight:600}
+  text.vermelho{fill:var(--vermelho)}
+  .unid{font-weight:500}
+  .simb{fill:var(--marca)}
+  .lamina{fill:var(--ponteiro)}.lamina2{fill:url(#volume)}
+  .linha{stroke:#8d8d93;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .roda{fill:var(--apagado);stroke:#8d8d93;stroke-width:1.6}.roda.on{fill:var(--verde);stroke:var(--verde);filter:drop-shadow(0 0 3px #20c040)}
+  .cd{fill:var(--apagado);stroke:#8d8d93;stroke-width:1.8}.cd.on{fill:var(--ambar);stroke:var(--ambar);filter:drop-shadow(0 0 3px #f08000)}
+  .rotPeq{font-size:13px;font-weight:700;letter-spacing:1px;fill:#8d8d93}.rotPeq.on{fill:var(--ambar)}
+  .lo{font-size:10px;font-weight:700;fill:#000}
+  .carro{stroke:#c9c9ce;fill:none;stroke-width:2.2;stroke-linejoin:round}
+  .porta{stroke:#3a3a40;stroke-width:3.5;stroke-linecap:round;fill:none}.porta.on{stroke:var(--vermelho);filter:drop-shadow(0 0 2px #ff2010)}
+  .lcdApagado{fill:#000;opacity:.055}.lcdTinta{fill:var(--lcdTinta);filter:drop-shadow(1px 1.6px .4px rgba(20,30,10,.45))}
+  .lcdRot{font-size:13px;font-weight:700;fill:var(--lcdTinta);text-anchor:start;letter-spacing:.5px}
+  .espia{fill:#38383d}
+  
+  .espia.on.verde{fill:var(--verde);filter:drop-shadow(0 0 4px #20c040)}.espia.on.azul{fill:#3a7bff;filter:drop-shadow(0 0 4px #2a5aff)}
+  .espia.on.vermelha{fill:#ff2a1e;filter:drop-shadow(0 0 4px #ff2010)}.espia.on.ambar{fill:var(--ambar);filter:drop-shadow(0 0 4px #f08000)}
+  
+  .botao{cursor:pointer}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Offroad Retro"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>Acelerador <input id="acel" type="range" min="0" max="100" value="0"><output id="acelO">0%</output></label>
+  <span class="grupo">4×4: <button data-modo="2H">2H</button><button data-modo="4H">4H</button><button data-modo="4HLc">4HLc</button><button data-modo="4LLc">4LLc</button></span>
+  <span class="grupo">Portas: <button data-porta="fl">DE</button><button data-porta="fr">DD</button><button data-porta="rl">TE</button><button data-porta="rr">TD</button><button data-porta="trunk">Tampa</button></span>
+  <label>Comb. <input id="comb" type="range" min="0" max="100" value="72"></label>
+  <label>Temp. <input id="temp" type="range" min="0" max="100" value="48"></label>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button id="farolB">Farol: desligado</button><button data-luz="dir">▶</button><button data-luz="freio">Freio de mão</button><button data-luz="avisos">Avisos</button></span>
+  <button id="trip">Zerar trip</button>
+  <button id="motor">Motor: diesel</button>
+  <button id="zera">Reset</button>
+</div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="jipe.js"></script>
+<script>
+// Kouki Offroad Retro: utilitário dos anos 90 (Pajero, Land Cruiser 80, Hilux, Patrol, Cherokee). Tela 1280x480, a mesma da Ghost.
+// Duas versões (?motor=diesel | gasolina), com as escalas dos painéis desses carros:
+// - diesel (2.8 TD, 4.2 aspirado): corte por volta de 4.400-4.500 rpm, máxima de uns 150-160 km/h -> conta-giros até 5 mil, vermelho
+//   em 4.400, velocímetro até 180
+// - gasolina/álcool (V6 3.0, 6 em linha 4.0/4.5): vermelho por volta de 6.000 rpm, máxima de uns 170-175 km/h -> conta-giros até 7 mil,
+//   velocímetro até 200
+const q = new URLSearchParams(location.search), GHOST = q.get('ghost');
+const MOTOR = q.get('motor') === 'gasolina' ? 'gasolina' : 'diesel';
+const M = {
+  diesel: { rpmMax: 5000, vermelho: 4400, lenta: 750, corte: 4600, velMax: 180, final: 160 },
+  gasolina: { rpmMax: 7000, vermelho: 6000, lenta: 800, corte: 6200, velMax: 200, final: 175 },
+}[MOTOR];
+const C = {
+  tach: { x: 300, y: 240, r: 190, max: M.rpmMax, vermelho: M.vermelho, num: 1000, meio: 500, fino: 100 },
+  vel: { x: 980, y: 240, r: 190, max: M.velMax, num: 20, meio: 10, fino: 5 },
+  varre: 125,                                   // os grandes vão de -125° a +125°
+  // coluna do meio (entre os aros dos grandes, x 498 a 782): dois pequenos em cima, o clinômetro no meio, dois pequenos embaixo
+  peq: { r: 48, aro: 5, comb: [575, 106], temp: [705, 106], cd: [575, 352], portas: [705, 352], varre: 55, clino: { y: 229, xE: 568, xD: 712, r: 46 } },
+};
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('p'), rad = a => a * Math.PI / 180, f = n => +n.toFixed(2);
+const el = (pai, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; pai.appendChild(e); return e; };
+const pt = (x, y, r, a) => [x + r * Math.sin(rad(a)), y - r * Math.cos(rad(a))];
+const traco = (g, x, y, a, r0, r1, w, cls = 'marca') => { const [x0, y0] = pt(x, y, r0, a), [x1, y1] = pt(x, y, r1, a); return el(g, 'line', { x1: f(x0), y1: f(y0), x2: f(x1), y2: f(y1), 'stroke-width': w, class: cls }); };
+const setor = (x, y, r0, r1, a0, a1) => { const [ax, ay] = pt(x, y, r1, a0), [bx, by] = pt(x, y, r1, a1), [cx, cy] = pt(x, y, r0, a1), [dx, dy] = pt(x, y, r0, a0), g = a1 - a0 > 180 ? 1 : 0;
+  return `M${f(ax)},${f(ay)}A${r1},${r1} 0 ${g} 1 ${f(bx)},${f(by)}L${f(cx)},${f(cy)}A${r0},${r0} 0 ${g} 0 ${f(dx)},${f(dy)}Z`; };
+// cabe numa caixa de alt de altura e larg de largura (sem larg, só pela altura)
+const simbolo = (g, nome, x, y, alt, cls = 'simb', larg = Infinity) => {
+  const L = LUZES[nome];
+  return el(g, 'path', { d: L.d, 'fill-rule': 'evenodd', class: cls, transform: `translate(${f(x)},${f(y)}) scale(${Math.min(alt / L.tam[1], larg / L.tam[0]).toFixed(4)})` });
+};
+svg.innerHTML = `<defs>
+  <linearGradient id="volume"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".35" stop-color="#fff" stop-opacity=".16"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient>
+  <filter id="desf" x="-150%" y="-30%" width="400%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
+</defs>`;
+// as peças (aros e cápsula de plástico fosco, faces, janela do LCD) são a imagem renderizada por scripts/retro_quadro.py; aqui vão escalas, LCD e ponteiros
+const fundo = el(svg, 'g'), marcas = el(svg, 'g', { class: 'marcas' }), sombras = el(svg, 'g', { class: 'sombras' }), ponteiros = el(svg, 'g');
+el(fundo, 'image', { id: 'quadro', href: 'retro_quadro.webp', width: 1280, height: 480 });
+const tampa = (g, x, y, r) => el(g, 'image', { href: 'retro_cubo.webp', x: f(x - r * 1.02), y: f(y - r * 1.02), width: f(r * 2.04), height: f(r * 2.04) });
+const ponteiro = (x, y, comp, base, ponta, cauda, capa) => {
+  const g = el(ponteiros, 'g', { transform: `translate(${x},${y})` }), gira = el(g, 'g'), k = capa / 24, d = `M${-base / 2},${cauda}L${-ponta / 2},${-comp}L${ponta / 2},${-comp}L${base / 2},${cauda}Z`;
+  const s = el(sombras, 'path', { d, opacity: .65, filter: 'url(#desf)' }); el(sombras, 'circle', { cx: x, cy: y + 4 + 4 * k, r: capa * 1.06, opacity: .6, filter: 'url(#desf)' });
+  el(gira, 'path', { class: 'lamina', d }); el(gira, 'path', { class: 'lamina2', d }); tampa(g, 0, 0, capa);
+  return a => { gira.setAttribute('transform', `rotate(${f(a)})`); s.setAttribute('transform', `translate(${f(x + 2 * k)},${f(y + 4 + 4 * k)}) rotate(${f(a)})`); };
+};
+
+// ---- grandes: traços de fora para dentro (fino, meio, número), números de pé, faixa vermelha por fora dos traços ----
+function grande(d, tamNum, unidade) {
+  const { x, y, r } = d, ang = v => -C.varre + v / d.max * 2 * C.varre, rT = r - 10;
+  if (d.vermelho) el(marcas, 'path', { class: 'faixa', d: setor(x, y, rT - 5, rT + 1, ang(d.vermelho), ang(d.max)) });
+  for (let v = 0; v <= d.max; v += d.fino) {
+    const verm = d.vermelho && v >= d.vermelho, cls = 'marca' + (verm ? ' vermelho' : '');
+    if (v % d.num === 0) traco(marcas, x, y, ang(v), rT - 24, rT, 5, cls);
+    else if (v % d.meio === 0) traco(marcas, x, y, ang(v), rT - 15, rT, 3, cls);
+    else traco(marcas, x, y, ang(v), rT - 9, rT, 2, cls);
+  }
+  for (let v = 0; v <= d.max; v += d.num) {
+    const [nx, ny] = pt(x, y, rT - 52, ang(v));
+    el(marcas, 'text', { x: f(nx), y: f(ny), 'font-size': tamNum, class: d.vermelho && v > d.vermelho ? 'vermelho' : '' }, d.num === 1000 ? v / 1000 : v);
+  }
+  el(marcas, 'text', { x, y: y - 72, 'font-size': 18, class: 'unid' }, unidade);
+  return ponteiro(x, y, rT - 4, 9, 3, 30, 24);
+}
+const giraRpm = grande(C.tach, 40, '×1000r/min'), giraVel = grande(C.vel, C.vel.max > 180 ? 28 : 32, 'km/h');   // até 200 os números de 3 algarismos encostam: menores
+const aRpm = v => -C.varre + Math.max(0, Math.min(C.tach.max, v)) / C.tach.max * 2 * C.varre;
+const aVel = v => -C.varre + Math.max(0, Math.min(C.vel.max, v)) / C.vel.max * 2 * C.varre;
+
+// hodômetro de LCD verde embaixo do eixo do velocímetro (parcial em cima, total embaixo), com o botão que zera o parcial acima dele
+const V = C.vel, lcd = { x: V.x - 100, y: V.y + 94, w: 200, h: 60, linhas: [7, 34], alt: 19 };   // duas linhas: TRIP e ODO
+el(fundo, 'rect', { x: lcd.x, y: lcd.y, width: lcd.w, height: lcd.h, rx: 2, class: 'lcdLuz' });
+for (const [i, t] of ['TRIP', 'ODO'].entries()) el(fundo, 'text', { x: lcd.x + 9, y: lcd.y + lcd.linhas[i] + lcd.alt / 2, class: 'lcdRot' }, t);
+const gOdo = el(fundo, 'g');
+el(fundo, 'circle', { cx: V.x, cy: lcd.y - 28, r: 11, opacity: .6, filter: 'url(#desf)' });
+const botao = tampa(fundo, V.x, lcd.y - 32, 10.5); botao.setAttribute('class', 'botao');
+// 7 segmentos, alinhados à direita
+const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
+function segs(str, xr, y, h) {
+  const w = h * .56, t = h * .105, hh = (h - 3 * t) / 2, g = h * .03, sk = 0, passo = w + h * .2;
+  const box = (x0, y0, w0, h0) => { const s = yy => sk * (1 - (yy - y) / h); return `M${f(x0 + s(y0))},${f(y0)}h${f(w0)}L${f(x0 + w0 + s(y0 + h0))},${f(y0 + h0)}h${f(-w0)}z`; };
+  let x = xr, on = '', off = '';
+  for (const ch of [...str].reverse()) {
+    if (ch === '.') { on += box(x - t * .2, y + h - t, t, t); x -= t * 1.2; continue; }
+    const x0 = x - w, s = { a: box(x0 + t + g, y, w - 2 * t - 2 * g, t), g: box(x0 + t + g, y + t + hh, w - 2 * t - 2 * g, t), d: box(x0 + t + g, y + h - t, w - 2 * t - 2 * g, t),
+      f: box(x0, y + t + g, t, hh - 2 * g), b: box(x - t, y + t + g, t, hh - 2 * g), e: box(x0, y + 2 * t + hh + g, t, hh - 2 * g), c: box(x - t, y + 2 * t + hh + g, t, hh - 2 * g) };
+    for (const k in s) (SEG[ch]?.includes(k) ? (on += s[k]) : (off += s[k]));
+    x -= passo;
+  }
+  return `<path d="${off}" class="lcdApagado"/><path d="${on}" class="lcdTinta"/>`;
+}
+
+// ---- luzes-espia: os símbolos da imagem e da tabela dele (luzes_cs2.js) ----
+const ESPIAS = {};
+const espia = (id, nome, cor, x, y, alt) => ESPIAS[id] = simbolo(fundo, nome, x, y, alt, 'espia ' + cor, 34);
+espia('esq', 'esq', 'verde', 585, 30, 22); espia('alto', 'alto', 'azul', 640, 30, 24);
+// farol: no mesmo lugar, o baixo (verde, traços inclinados para baixo) e o alto (azul); desligado fica o baixo apagado
+espia('baixo', 'baixo', 'verde', 640, 30, 24); espia('dir', 'dir', 'verde', 695, 30, 22);
+const baixo = [['bat', 'bat', 'vermelha'], ['oleo', 'oleo', 'vermelha'], ['motor', 'motor', 'ambar'], ['freio', 'freio', 'vermelha']];
+const xs = [532, 586, 640, 694, 748], yb = 450;
+baixo.forEach(([id, nome, cor], i) => espia(id, nome, cor, xs[i], yb, 24));
+if (MOTOR === 'diesel') espia('vela', 'vela', 'ambar', xs[4], yb, 24);   // pré-aquecimento
+else espia('cinto', 'cinto', 'vermelha', xs[4], yb, 24);
+
+
+// ---- coluna do meio, de cima para baixo: combustível e temperatura, clinômetro, tração (C/D) e portas ----
+const P = C.peq, aPeq = v => -P.varre + v / 100 * 2 * P.varre, k = P.r / 60;   // k: os desenhos foram feitos para raio 60
+function relogio([x, y], esq, dir, luz, vermelhoDe) {
+  if (vermelhoDe != null) el(marcas, 'path', { class: 'faixa', d: setor(x, y, 44 * k, 49 * k, aPeq(vermelhoDe), aPeq(100) + 1) });
+  for (let i = 0; i <= 4; i++) traco(marcas, x, y, aPeq(i * 25), (i % 2 ? 42 : 37) * k, 50 * k, i % 2 ? 2 : 3.2, 'marca' + ((esq === 'E' && i === 0) ? ' vermelho' : ''));
+  for (const [t, v, cls] of [[esq, 0, ''], [dir, 100, dir === 'H' ? 'vermelho' : '']]) { const [lx, ly] = pt(x, y, 26 * k, aPeq(v)); el(marcas, 'text', { x: f(lx), y: f(ly + 3), 'font-size': 15, class: cls }, t); }
+  espia(luz[0], luz[1], luz[2], x, y + 25, 15);   // a luz de reserva / de temperatura fica no próprio mostrador
+  return ponteiro(x, y, 46 * k, 4.5, 2, 9, 9);
+}
+
+// clinômetro (releitura do dos utilitários dos anos 90): dois discos, o jipe de frente (rolagem) e de lado (arfagem) inclinando com o
+// chão; entre os discos, a escala de 10 em 10° (10 verde, 20 branco, 30 vermelho) dos dois lados
+function clinometro() {
+  const { y, xE, xD, r } = P.clino;
+  const cores = ['#f2f1ec', '#35d455', '#f2f1ec', '#e0261c'];
+  for (const [cx, lado] of [[xE, 1], [xD, -1]]) for (let i = -3; i <= 3; i++) {
+    const a = 90 * lado - i * 10 * lado, [x0, y0] = pt(cx, y, r + 2, a), [x1, y1] = pt(cx, y, r + 11, a);
+    el(marcas, 'line', { x1: f(x0), y1: f(y0), x2: f(x1), y2: f(y1), stroke: cores[Math.abs(i)], 'stroke-width': i ? 3 : 2, 'stroke-linecap': 'butt' });
+  }
+  // os traços de 10° ficam a 8 px um do outro: os números não cabem entre eles; só o 30° em cima e embaixo
+  for (const s of [-1, 1]) el(marcas, 'text', { x: (xE + xD) / 2, y: f(y + s * (Math.sin(rad(30)) * (r + 7) + 13)), 'font-size': 12, class: 'vermelho' }, '30°');
+  const disco = (cx, desenho, larg, rotulo) => {
+    el(fundo, 'clipPath', { id: 'clip' + cx }).innerHTML = `<circle cx="${cx}" cy="${y}" r="${r - 6}"/>`;
+    el(fundo, 'circle', { cx, cy: y, r: r - 5, fill: 'none', stroke: '#c92a20', 'stroke-width': 1.6 });
+    el(fundo, 'text', { x: cx, y: y + r - 14, 'font-size': 10, class: 'unid', 'letter-spacing': 1 }, rotulo);
+    const g = el(el(fundo, 'g', { 'clip-path': `url(#clip${cx})` }), 'g');
+    el(g, 'line', { x1: cx - r, x2: cx + r, y1: y + 8, y2: y + 8, stroke: '#e0261c', 'stroke-width': 2 });   // o chão, que aponta para a escala
+    const e = larg / JIPE[desenho + 'Tam'][0];
+    el(g, 'path', { d: JIPE[desenho], 'fill-rule': 'evenodd', class: 'simb', transform: `translate(${cx},${y + 8}) scale(${f(e)})` });
+    return a => g.setAttribute('transform', `rotate(${f(a)} ${cx} ${y + 8})`);
+  };
+  return [disco(xE, 'frente', 42, 'ROLLING'), disco(xD, 'lado', 58, 'PITCHING')];
+}
+
+const giraComb = relogio(P.comb, 'E', 'F', ['comb', 'comb', 'ambar']), giraTemp = relogio(P.temp, 'C', 'H', ['quente', 'agua', 'vermelha'], 82);
+const [poeRola, poeArfa] = clinometro();
+// o vermelho da escala acende vermelho: sai do grupo das outras marcas, que tem o halo da luz do painel
+const quente = el(svg, 'g', { class: 'marcas quente' }); marcas.after(quente); quente.append(...marcas.querySelectorAll('.vermelho,.faixa,[stroke="#e0261c"]'));
+
+// tração: rodas, eixos e o diferencial central (C/D); tudo apagado em 2H; as quatro rodas acendem em 4x4, o diferencial trava em
+// amarelo, 4LO na reduzida
+const [cx, cy] = P.cd;
+const gCd = el(fundo, 'g', { transform: `translate(${cx},${cy}) scale(${k})` });
+el(gCd, 'text', { x: 0, y: -42, class: 'rotPeq' }, 'C/D');
+const rotLock = el(gCd, 'text', { x: 0, y: 43, class: 'rotPeq' }, 'LOCK');
+el(gCd, 'path', { class: 'linha', 'stroke-width': 2.6, d: 'M-22,-21H22M-22,21H22M0,-21V-9M0,9V21' });
+const rodas = {}; for (const [n, sx, sy] of [['fl', -1, -1], ['fr', 1, -1], ['rl', -1, 1], ['rr', 1, 1]]) rodas[n] = el(gCd, 'rect', { x: sx * 27 - 5, y: sy * 21 - 10, width: 10, height: 20, rx: 2.5, class: 'roda' });
+const cd = el(gCd, 'rect', { x: -9, y: -9, width: 18, height: 18, rx: 3, class: 'cd' });
+const lo = el(gCd, 'text', { x: 0, y: .5, class: 'lo' }, '4LO');
+
+// portas: o carro visto de cima com as quatro portas e a tampa traseira, apagadas; a que abrir acende em vermelho
+const [px, py] = P.portas;
+const gc = el(fundo, 'g', { transform: `translate(${px},${py}) scale(${k})` });
+for (const d of ['M-18-34Q0-39 18-34L20 32Q0 36-20 32Z', 'M-14-16Q0-20 14-16L12-8Q0-10-12-8Z', 'M-13 21H13L14 28H-14Z', 'M-19-16L-24-14M19-16L24-14']) el(gc, 'path', { class: 'carro', d });
+el(gc, 'rect', { x: -11, y: -5, width: 22, height: 23, rx: 2, class: 'carro', 'stroke-width': 1.5 });
+const portas = { fl: 'M-19-10L-33 2', fr: 'M19-10L33 2', rl: 'M-19 8L-33 20', rr: 'M19 8L33 20', trunk: 'M-16 33L0 43L16 33' };
+for (const n in portas) portas[n] = el(gc, 'path', { class: 'porta', d: portas[n] });
+
+// ---- estado e simulação (marcha lenta, corte e máxima de M; na reduzida, menos da metade da velocidade) ----
+const INICIAL = { auto: false, acel: 0, rpm: M.lenta, vel: 0, modo: '2H', portas: { fl: false, fr: false, rl: false, rr: false, trunk: false }, comb: 72, temp: 48, rola: 0, arfa: 0, odo: 148920, trip: 245.8, farol: 0, luzes: { esq: false, dir: false, freio: false, avisos: false } };
+let E = structuredClone(INICIAL);
+const $ = id => document.getElementById(id);
+function desenha() {
+  const L = E.luzes, pisca = q.has('parado') || Math.floor(Date.now() / 400) % 2 === 0, av = L.avisos;
+  const acesa = { esq: L.esq && pisca, dir: L.dir && pisca, baixo: E.farol === 1, alto: E.farol === 2, freio: L.freio || av, bat: L.bat || av, oleo: L.oleo || av, motor: L.motor || av, vela: av, cinto: av, comb: E.comb <= 12 || av, quente: E.temp >= 85 || av };
+  for (const k in ESPIAS) ESPIAS[k].classList.toggle('on', !!acesa[k]);
+  ESPIAS.baixo.style.display = E.farol === 2 ? 'none' : ''; ESPIAS.alto.style.display = E.farol === 2 ? '' : 'none';
+  svg.classList.toggle('lit', E.farol > 0);   // farol ligado acende o acetato
+  $('farolB').textContent = 'Farol: ' + ['desligado', 'baixo', 'alto'][E.farol];
+  document.querySelectorAll('[data-luz]').forEach(b => b.setAttribute('aria-pressed', L[b.dataset.luz]));
+  giraRpm(aRpm(E.rpm)); giraVel(aVel(E.vel)); giraComb(aPeq(E.comb)); giraTemp(aPeq(E.temp));
+  const x4 = E.modo !== '2H', trava = E.modo.endsWith('Lc'), reduz = E.modo === '4LLc';
+  for (const n in rodas) rodas[n].classList.toggle('on', x4);
+  cd.classList.toggle('on', trava); rotLock.classList.toggle('on', trava); lo.style.display = reduz ? '' : 'none';
+  for (const n in portas) portas[n].classList.toggle('on', E.portas[n]);
+  poeRola(E.rola); poeArfa(E.arfa);
+  gOdo.innerHTML = segs(E.trip.toFixed(1), lcd.x + lcd.w - 10, lcd.y + lcd.linhas[0], lcd.alt) + segs(String(Math.floor(E.odo)).padStart(7, '0'), lcd.x + lcd.w - 10, lcd.y + lcd.linhas[1], lcd.alt);
+  $('auto').textContent = E.auto ? '⏸ Parar' : '▶ Rodar'; $('auto').setAttribute('aria-pressed', E.auto);
+  $('acel').value = E.acel; $('acelO').textContent = Math.round(E.acel) + '%'; $('comb').value = E.comb; $('temp').value = E.temp;
+  document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === E.modo));
+  document.querySelectorAll('[data-porta]').forEach(b => b.setAttribute('aria-pressed', E.portas[b.dataset.porta]));
+}
+$('auto').onclick = () => { E.auto = !E.auto; desenha(); };
+$('acel').oninput = e => { E.acel = +e.target.value; desenha(); };
+$('comb').oninput = e => { E.comb = +e.target.value; desenha(); };
+$('temp').oninput = e => { E.temp = +e.target.value; desenha(); };
+$('trip').onclick = botao.onclick = () => { E.trip = 0; desenha(); };   // o botão do painel zera o parcial
+$('zera').onclick = () => { E = structuredClone(INICIAL); desenha(); };
+document.querySelectorAll('[data-luz]').forEach(b => b.onclick = () => { E.luzes[b.dataset.luz] = !E.luzes[b.dataset.luz]; desenha(); });
+if (q.get('luzes') === '1') { E.luzes = { esq: true, dir: true, freio: true, avisos: true }; E.farol = 2; }
+if (q.has('farol')) E.farol = +q.get('farol');
+$('farolB').onclick = () => { E.farol = (E.farol + 1) % 3; desenha(); };
+document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { E.modo = b.dataset.modo; desenha(); });
+document.querySelectorAll('[data-porta]').forEach(b => b.onclick = () => { E.portas[b.dataset.porta] = !E.portas[b.dataset.porta]; desenha(); });
+$('motor').textContent = 'Motor: ' + (MOTOR === 'diesel' ? 'diesel' : 'gasolina/álcool');
+$('motor').onclick = () => { q.set('motor', MOTOR === 'diesel' ? 'gasolina' : 'diesel'); location.search = q; };
+for (const k of ['rpm', 'vel', 'comb', 'temp', 'rola', 'arfa']) if (q.has(k)) E[k] = +q.get(k);
+if (!GHOST && !q.has('parado')) setInterval(() => {
+  const t = Date.now();
+  if (E.auto) E.acel = Math.max(15, Math.min(92, 55 + Math.sin(t / 2400) * 40));
+  const alvoRpm = E.auto ? Math.min(M.vermelho, 1500 + ((t / 35) % (M.vermelho - 1800)) * (E.acel / 75)) : M.lenta + E.acel / 100 * (M.corte - M.lenta);
+  E.rpm += (alvoRpm - E.rpm) * .1;
+  E.vel += (E.acel / 100 * M.final * (E.modo === '4LLc' ? .45 : 1) - E.vel) * .06;
+  if (E.auto) { E.rola = Math.sin(t / 1700) * 22; E.arfa = Math.sin(t / 2300) * 28; }
+  if (E.vel > 1) { const km = E.vel / 3600 * .05; E.trip += km; E.odo += km; }
+  desenha();
+}, 50);
+desenha();
+
+// ---- Ghost (tela 1280x480): ?ghost=fundo | agulha&n=rpm|vel|comb|temp | luz&n=<espia>|portas ----
+// fundo: tudo apagado, sem ponteiros e com o LCD vazio (o hodômetro da Ghost escreve nele); agulha: só ela, apontando para cima
+if (GHOST) {
+  document.body.classList.add('ghost');
+  Object.assign(E, { rpm: 0, vel: 0, comb: 50, temp: 30 }); desenha(); gOdo.innerHTML = '';
+  const so = els => { svg.style.visibility = 'hidden'; for (const e of els) e.style.visibility = 'visible'; };
+  if (GHOST === 'fundo') ponteiros.style.display = sombras.style.display = 'none';
+  if (q.has('semFarol')) ESPIAS.baixo.style.display = 'none';
+  if (GHOST === 'agulha') { const g = ponteiros.children[{ rpm: 0, vel: 1, comb: 2, temp: 3 }[q.get('n')]]; g.firstChild.setAttribute('transform', 'rotate(0)'); so([g]); }
+  if (GHOST === 'luz') { const n = q.get('n'), els = n === 'portas' ? Object.values(portas) : [ESPIAS[n]]; for (const e of els) { e.style.display = ''; e.classList.add('on'); } so(els); }
+}
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Kadett GLS 98/som.js"></script>
+<script src="../../dirigir.js" data-carro="jipe"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Arc</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Encode+Sans:wdth,wght@100..125,400..700&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<link rel="stylesheet" href="../comum/arco.css">
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Arc"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script src="../comum/arco.js"></script>
+<script>
+// Kouki Arc: o painel de arco do Diesel Digital para motor normal (gasolina ou flex, aspirado): giro até 8 mil, sem turbo, sem faixa de economia e
+// sem vela; pressão e temperatura do óleo, água e combustível dos lados. Sem risco na ponta: a própria borda da luz marca o valor.
+const desenha = painelArco({
+  giro: { max: 8000, verm: 6500 }, ponta: false,
+  aneis: [['oleoP', { nome: 'OIL PRESS', un: 'bar', min: 0, max: 8, lim: 1, abaixo: 1, dec: 1 }], ['oleoT', { nome: 'OIL TEMP', un: '°C', min: 50, max: 150, lim: 130, dec: 0 }],
+    ['agua', { nome: 'WATER', un: '°C', min: 50, max: 130, lim: 110, dec: 0 }], ['comb', { nome: 'FUEL', un: '%', min: 0, max: 100, lim: 12.5, abaixo: 1, dec: 0 }]],
+  lados: [['ar', 'AIR °C', 0], ['volts', 'BATT V', 1]], luzesE: ['esq', 'baixo', 'alto', 'neblina', 'desemb', 'freio'], luzesD: ['bat', 'oleo', 'agua', 'comb', 'motor', 'dir'],
+});
+
+liga({
+  inicial: { rpm: 0, vel: 0, oleoP: 0, oleoT: 50, agua: 50, comb: 70, ar: 25, volts: 12.4 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, 260], ['oleoP', 'Óleo bar', 0, 8, .1], ['oleoT', 'Óleo °C', 50, 150], ['agua', 'Água °C', 50, 130], ['comb', 'Comb. %', 0, 100], ['ar', 'Ar °C', 0, 90], ['volts', 'Bateria V', 10, 16, .1]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'desemb', 'freio', 'avisos'],
+  rel: { N: 0, 1: .0075, 2: .0135, 3: .0195, 4: .0255, 5: .0315 },
+  motor: { corte: 6300, volta: 4000, sobe: 70, extra: e => { e.oleoP = 1.2 + e.rpm / 1600; e.agua = Math.min(90, e.agua + .06); e.oleoT = Math.min(98, e.oleoT + .04); e.ar = 33; e.volts = 14.1; } },
+  acesa: e => ({ oleo: e.rpm > 0 && e.oleoP < 1, agua: e.agua >= 110, comb: e.comb <= 12.5 }),
+  desenha,
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Vectra Elite/som.js"></script>
+<script src="../../dirigir.js" data-carro="sedan"></script>
+</body>
+</html>

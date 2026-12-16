@@ -1,0 +1,48 @@
+/* Silvia S15 (Spec S e Spec R): página e controles (como nos outros painéis) e as cores do painel, de dia e com a iluminação acesa */
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#2b2f33;color:#dde;font:13px system-ui,sans-serif}
+body[data-tela]{background:#000}
+svg#p,svg#tela{flex:1;min-height:0;width:100%;display:block}
+svg>*{opacity:.999} /* sem franja colorida (ClearType) nos números */
+#ctl{position:relative;padding:10px 140px 10px 16px;background:#15181b}
+#ctl>div{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:center;margin:6px 0}
+#luzes{gap:6px!important}
+#ctl label{display:flex;align-items:center;gap:8px}
+#ctl input[type=range]{width:130px}
+#ctl output{min-width:4.8em;font-variant-numeric:tabular-nums}
+button,select{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#ffc56e;color:#111;border-color:#ffc56e}
+
+.num{font-family:Bahnschrift,'Arial Narrow',Arial,sans-serif;font-weight:600;font-style:italic;fill:#18181a;text-anchor:middle;dominant-baseline:central}
+.alg{fill:#18181a}
+.miudo{font:600 4.4px Arial,Helvetica,sans-serif;fill:#6d6d70;text-anchor:middle}
+.ab{font:700 5.6px 'Arial Narrow',Arial,sans-serif;text-anchor:middle;dominant-baseline:central}
+/* gabarito das peças renderizadas (fundo.webp); o visor só ganha cor própria quando a luz dele acende */
+.gab,.lcd{fill:#0000}
+.lente{fill:#323336}
+.lamina{--claro:#ff5a45;--escuro:#cf2f20;fill:color-mix(in srgb,var(--claro),var(--escuro))}
+.lamina.fe{fill:color-mix(in srgb,var(--claro) var(--fe),var(--escuro))}
+.lamina.fd{fill:color-mix(in srgb,var(--claro) var(--fd),var(--escuro))}
+.cauda{fill:#1d1c1e}
+.ponteiro{filter:drop-shadow(0 2px 1.3px #0009)}
+.segs{fill:#2b2d24;opacity:0}
+.ligado .segs{opacity:.9}
+.lcdTxt{font:700 5px Arial,Helvetica,sans-serif;fill:#2b2d24}
+.lcdTxt.km{font-size:4.6px;font-style:italic}
+.ab{fill:currentColor}
+/* luzes: apagada, a lente escura e o símbolo quase sumido; acesa, a lente inteira acende (círculo .acesa) e o símbolo fica escuro */
+.luz .acesa{display:none}
+.luz.on .acesa{display:inline}
+.luz .simb{color:#3a3a3d;opacity:.55}
+.luz.on .simb{color:var(--simb);opacity:.9}
+/* iluminação (foto 05 e a do carro à noite): a face fica cinza, apagada; acendem laranja os números, os traços e tudo o que é impresso
+   nela; os ponteiros brilham vermelho-alaranjado e os visores ficam lilás claro com os algarismos escuros */
+.noite .fundo{filter:brightness(.5)}
+.noite .cubo{filter:brightness(.6)}
+.noite .alg{fill:#ff8a2c;filter:drop-shadow(0 0 1.2px #ff5a0a)}
+.noite .num{fill:#ff8a2c;filter:drop-shadow(0 0 1.2px #ff5a0a)}
+.noite .impresso{stroke:#ff8a2c;filter:drop-shadow(0 0 1px #ff5a0a)}
+.noite .impressoF,.noite .miudo{fill:#ff8a2c}
+.noite .lamina{--claro:#ff5a30;--escuro:#ff3c1a;filter:drop-shadow(0 0 1.6px #ff2a08)}
+.noite .lcd{fill:#e6e0f6;filter:drop-shadow(0 0 1.5px #c9bff0)}
+.noite .segs,.noite .lcdTxt{fill:#2c2840}

@@ -28,7 +28,7 @@
     <label>Tempo <select id="mult"><option value="1" selected>1× (real)</option><option value="20">20×</option><option value="200">200×</option></select></label>
     <button id="reset">Zerar parcial</button>
   </div>
-  <div id="luzes"><button id="luz" aria-pressed="false">💡 Iluminação</button><button id="todas">Todas as luzes</button></div>
+  <div id="luzes"><button id="luz" aria-pressed="false">💡 Iluminação</button><button id="coroa" aria-pressed="false">LEDs do conta-giros</button><button id="todas">Todas as luzes</button></div>
   <svg id="kouki" viewBox="-60 -60 120 120" role="slider" tabindex="0" aria-label="Regulagem do turbo" aria-valuemin="0.3" aria-valuemax="3" aria-valuenow="1.3">
     <defs>
       <radialGradient id="kAlu" cx=".4" cy=".32" r=".75"><stop offset="0" stop-color="#f4f5f6"/><stop offset=".55" stop-color="#cfd2d5"/><stop offset="1" stop-color="#9a9ea2"/></radialGradient>
@@ -61,6 +61,9 @@
   $('todas').onclick = () => { const on = lightBtns.some(b => b.getAttribute('aria-pressed') === 'false'); lightBtns.forEach(b => b.set(on)); };
   $('luz').onclick = () => { const on = $('p').classList.toggle('lit'); $('luz').setAttribute('aria-pressed', on); };
 
+  // coroa de LEDs: desligada, aparece apagada; ligada, acende até o giro (na skin da Ghost quem liga são as luzes do carro)
+  $('coroa').onclick = () => { coroa = !coroa; $('coroa').setAttribute('aria-pressed', coroa); desenha(); };
+
   // ---- botão KOUKI: arrastar em volta, rodinha do mouse ou setas; de 0,3 a 3 bar, em 270° de curso (passar de 2,3 bar quebra o motor) ----
   const kouki = $('kouki'), reg = $('boostReg');
   const poeReg = b => { b = Math.round(lim(b, .3, 3) * 10) / 10; reg.value = b;
@@ -82,7 +85,7 @@
   const desenha = () => {
     const rpm = +$('rpm').value, vel = +$('vel').value, litros = +$('comb').value, temp = +$('temp').value, p = +$('turbo').value, tps = +$('tps').value;
     const ligado = rpm > 300, pp = Math.max(0, p);
-    rot('nRpm', rpmA(rpm)); rot('nVel', Math.max(-136.5, velA(vel))); rot('nTur', turA(lim(p, -1, 2)));
+    acendeLeds(rpm); rot('nRpm', rpmA(rpm)); rot('nVel', Math.max(-136.5, velA(vel))); rot('nTur', turA(lim(p, -1, 2)));
     escreve('rpm', String(Math.round(rpm / 10) * 10)); escreve('vel', String(Math.round(vel))); escreve('turbo', br(p));
     const marcha = ($('marcha') || {}).textContent; escreve('marcha', marcha && marcha !== 'N' ? marcha : 'N');
     // leituras do motor: óleo sobe com o giro; sonda rica com pressão, pobre no freio-motor; ar mais quente com pressão
@@ -104,8 +107,9 @@
     const dt = Math.min(agora - ultimo, 250) / 1000; ultimo = agora;
     const d = $('vel').value * dt / 3600 * $('mult').value; odo = (odo + d) % 1e6; trip = (trip + d) % 1e4;
     tOleo += ((+$('rpm').value > 300 ? 98 : 95) - tOleo) * Math.min(1, dt / 60); // parado, o óleo fica na temperatura de partida
-    escreve('total', String(odo.toFixed(1)).replace('.', ',')); escreve('parcial', String(trip.toFixed(1)).replace('.', ','));
+    escreve('total', odo.toFixed(odo < 1e5 ? 1 : 0).replace('.', ',')); escreve('parcial', String(trip.toFixed(1)).replace('.', ','));
     desenha(); requestAnimationFrame(quadro);
   })(ultimo);
+  if (typeof Controle !== 'undefined') Controle.hodometro(() => odo, k => odo = k);
   if (typeof Controle !== 'undefined') Controle.ligar(VEICULO);
 })();

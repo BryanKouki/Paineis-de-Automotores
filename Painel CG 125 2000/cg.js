@@ -40,7 +40,7 @@ const CG = (() => {
       // <svg> aninhado recorta o tambor na janela
       s += `<svg x="${cx - n * W / 2 + i * W}" y="${cy - H / 2}" width="${W}" height="${H}"${i === n - 1 ? ' class="tenth"' : ''}>${i === n - 1 ? `<rect x="1" width="${W - 2}" height="${H}"/>` : ''}<g class="strip">`;
       // próximo algarismo fica acima: o tambor gira para baixo
-      for (let k = 0; k <= 10; k++) s += `<text x="${W / 2}" y="${H / 2 + 5 - k * H}">${k % 10}</text>`;
+      for (let k = 0; k <= 10; k++) s += `<text x="${W / 2}" y="${H / 2 + 7.5 - k * H}">${k % 10}</text>`;
       s += '</g></svg>';
     }
     return s + '</g>';
@@ -66,18 +66,21 @@ const CG = (() => {
     alto: ['Farol alto', 'HI-BEAM', 60, '#2ea6ff', '#1b2330', '#4d8fd0', '<path class="nf" stroke-width="1.4" d="M2-8a9 8 0 0 1 0 16zM-2.5-6.5h-9M-2.5-3.25h-9M-2.5 0h-9M-2.5 3.25h-9M-2.5 6.5h-9"/>'],
   };
   // as três lentes têm exatamente o mesmo formato e tamanho e ficam na mesma linha de raio (LP), perto da borda do mostrador; só muda o giro
-  const LP = 105, LR = 95, LD =(r1 => `M${xy(LR + 15.5, -23)}A${LR + 15.5},${LR + 15.5} 0 0 1 ${xy(LR + 15.5, 23)}L${xy(r1, 23)}A${r1},${r1} 0 0 0 ${xy(r1, -23)}Z`)(LR - 15.5);
+  const LP = 105, LR = 95, LD =(r1 => `M${xy(LR + 15.5, -20.5)}A${LR + 15.5},${LR + 15.5} 0 0 1 ${xy(LR + 15.5, 20.5)}L${xy(r1, 20.5)}A${r1},${r1} 0 0 0 ${xy(r1, -20.5)}Z`)(LR - 15.5);
   const lente = id => {
     const [, nome, a, c, off, dot, sym] = LAMPS[id], lugar = `transform="rotate(${a}) translate(0,${LR - LP})"`;
     // o texto acompanha a lente, 5 px por fora dela
     return `<g ${lugar}><path id="cgArco_${id}" fill="none" d="${arco(LR + 20.5, -45, 45)}"/>` +
       `<text class="rot"${id === 'seta' ? ' style="letter-spacing:5px"' : ''}><textPath href="#cgArco_${id}" startOffset="50%" text-anchor="middle">${nome}</textPath></text></g>` +
       `<g id="i_${id}" class="lamp${id === 'seta' ? ' blink' : ''}" style="--c:${c};--off:${off};--dot:${dot}">` +
-      `<g ${lugar}><path class="lente" d="${LD}"/><path class="trama" d="${LD}" mask="url(#cgTramaM)"/><path class="vidro" d="${LD}"/></g>` +
+      `<g ${lugar}><path class="lente" d="${LD}"/><path class="trama" d="${LD}" mask="url(#cgTramaM)"/></g>` +
       `<g class="sym" transform="translate(${xy(LP, a)})">${sym}</g></g>`;
   };
 
-  const capsula = `<circle class="housing" r="${RB}" fill="url(#cgAro)"/><circle r="148" fill="#09090a"/><circle r="140.5" fill="none" stroke="#6d6f73" stroke-width="1"/>`;
+  // as peças (cápsulas, faces, ressalto, tampa, parafusos, miolo, carcaça) aparecem na imagem renderizada pelo "CG 125 2000/scripts/material.py";
+  // as formas com a classe "gab" são só o gabarito dela: posição e contorno, sem pintura
+  const capsula = `<circle class="gab capsula" r="${RB}"/><circle class="gab face" r="${RF}"/>`;
+  const borda = `<circle class="borda" r="${RF}"/>`; // sombra da borda de cima sobre as marcas impressas
   // centro e largura de cada número na foto
   const NUMS = [[0, -93, 48.4, 15], [10, -96.6, 21.5, 27], [20, -94.1, -10.5, 32], [40, -84.1, -60.5, 33], [60, -30.5, -98.8, 30.5], [80, 24.9, -104.1, 31.5], [100, 78.4, -73.8, 42], [120, 101.6, -21.3, 40], [140, 89, 29.1, 42]];
   const MARCHAS = [[-62, -63.4, -29.1], [-20, -30.5, -65.5], [11, 9.5, -70.2], [41.5, 47.4, -55.9], [70.5, 67.7, -27.5]]; // ângulo do traço e posição do número
@@ -96,27 +99,28 @@ const CG = (() => {
       // escala interna das marchas
       m += `<path class="marcha" d="${arco(62.5, -91, 70.5)}"/>` + MARCHAS.map(([a, x, y], i) => tick(62.5, 67, a, 1.1, 'mg') + text(x, y, i + 1, 'g')).join('');
       m += text(0, 91.2, 'km/h', 'b', 62.5);
-      const parafuso = x => `<circle cx="${x}" r="5" fill="#0c0c0d"/><circle cx="${x}" r="3.4" fill="url(#cgMetal)"/><path d="M${x - 2.4},-2.4l4.8,4.8M${x + 2.4},-2.4l-4.8,4.8" stroke="#2a2c30" stroke-width=".9"/>`;
-      return capsula + `<circle class="face" r="${RF}"/><g class="marks">${m}</g>${parafuso(-43)}${parafuso(43)}${drum('odo', 1.6, 51.2, 6, 16.1, 17.8)}` +
-        `<circle r="16" fill="url(#cgCubo)"/><path id="nVel" class="needle" d="M-1,-128L1,-128L2.6,0L2,34L-2,34L-2.6,0Z"/><circle r="4.5" fill="#101011"/>`;
+      return capsula + [-43, 43].map(x => `<circle class="gab paraf" cx="${x}" r="8.4"/>`).join('') + `<circle class="gab cubo" r="22"/>` +
+        `<g class="marks">${m}</g>${drum('odo', 1.6, 51.2, 6, 17.1, 20)}${borda}` +
+        // barra vermelha que passa por cima do disco do eixo: ponta fina, traseira larga
+        `<g class="cai"><g id="nVel" class="needle"><path d="M-1,-128H1L3,0L3.5,34H-3.5L-3,0Z"/><path class="fe" d="M-1,-128H0V34H-3.5L-3,0Z"/><path class="fd" d="M1,-128H0V34H3.5L3,0Z"/></g></g>`;
     },
-    pod: () => capsula + `<circle class="face" r="${RF}"/>` +
+    pod: () => capsula +
       `<g class="marks">${Object.keys(LAMPS).map(lente).join('')}` +
       // ressalto em "D" no meio da cápsula
-      `<path d="M-52,-6A52,41 0 0 1 52,-6V16Q52,23.5 44,23.5H-44Q-52,23.5 -52,16Z" fill="url(#cgDomo)" stroke="#3b3c40" stroke-width=".8"/>` +
+      `<path d="M-52,-6A52,41 0 0 1 52,-6V16Q52,23.5 44,23.5H-44Q-52,23.5 -52,16Z" class="gab domo"/>` +
       // marcador de combustível: leque cinza, faixa (reserva vermelha + 3 partes claras) e letras
       `<path class="leque" d="M-65,32H65L115,76.3A138,138 0 0 1 -115,76.3Z"/>${band(-36.5, -28, 'reserva')}${band(-28, 34.5, 'nivel')}` +
       [-6, 14].map(a => `<line class="div" x1="${((PIVO - 33.5) * Math.tan(a * RAD)).toFixed(1)}" y1="33.5" x2="${((PIVO - 67) * Math.tan(a * RAD)).toFixed(1)}" y2="67"/>`).join('') +
-      text(-63.5, 58, 'E', 'b', 13) + text(63.5, 57, 'F', 'b', 12) + '</g>' +
-      `<g transform="translate(0,${PIVO})"><path id="nFuel" class="needle" d="M-.9,-96L.9,-96L1.9,0L-1.9,0Z"/></g>` +
+      text(-63.5, 58, 'E', 'b', 13) + text(63.5, 57, 'F', 'b', 12) + '</g>' + borda +
+      `<g class="cai" transform="translate(0,${PIVO})"><g id="nFuel" class="needle"><path d="M-1,-96H1L2.4,0H-2.4Z"/><path class="fe" d="M-1,-96H0V0H-2.4Z"/><path class="fd" d="M1,-96H0V0H2.4Z"/></g></g>` +
       // a tampa esconde o eixo do ponteiro
-      `<path d="M-50,67H50Q56,67 60,71.5L86,108A138,138 0 0 1 -86,108L-60,71.5Q-56,67 -50,67Z" fill="url(#cgTampa)" stroke="#111112" stroke-width=".8"/>` +
+      `<path d="M-50,67H50Q56,67 60,71.5L86,108A138,138 0 0 1 -86,108L-60,71.5Q-56,67 -50,67Z" class="gab tampa"/><svg class="tampaV" x="-87" y="66" width="174" height="73" viewBox="-87 66 174 73"><image class="fundo" href="tampa.webp" x="-87" y="66" width="174" height="73"/></svg>` +
       `<g class="marks"><path class="icf" fill-rule="evenodd" transform="translate(1.5,93.5) scale(1.3)" d="${ICONES.bomba}"/>${text(0, 118, 'FUEL', 'b', 53.6)}</g>`,
     // miolo da ignição: desligado = fenda em pé; contato = 45° para a direita
-    ign: () => `<g id="chave" tabindex="0" role="button" aria-label="Ignição" aria-pressed="false"><circle r="44" fill="#0a0a0b"/><circle r="39.5" fill="#1b1b1e" filter="url(#cgGrao)"/>` +
+    ign: () => `<g id="chave" tabindex="0" role="button" aria-label="Ignição" aria-pressed="false"><circle class="gab ign" r="44"/>` +
       `<path id="cgIgn" fill="none" d="M${xy(36, -86)}A36,36 0 0 0 ${xy(36, 190)}"/><text class="relevo"><textPath href="#cgIgn" startOffset="50%" text-anchor="middle">IGNITION</textPath></text>` +
       `<g class="relevo nf"><circle cy="-31.5" r="4.2"/><path d="M-2.9,-34.4l5.8,5.8M2.9,-34.4l-5.8,5.8"/><path transform="translate(${xy(31.5, 45)})" d="M3.6,2.1A4.2,4.2 0 1 1 2.1,-3.6"/></g>` +
-      `<g id="miolo"><circle r="23.2" fill="url(#cgMetal)" stroke="#08080a" stroke-width="1.4"/><rect x="-3.4" y="-15" width="6.8" height="30" rx=".8" fill="#4b5058" stroke="#23262b" stroke-width=".7"/></g></g>`,
+      `<g id="miolo"><image class="fundo" href="miolo.webp" x="-24" y="-24" width="48" height="48"/></g></g>`,
   };
   // emblema da Honda entre as cápsulas, na posição e no tamanho em que aparece na foto do painel aceso
   PARTS.honda = () => `<image class="housing" href="honda.png" x="-33" y="-26.3" width="66" height="52.6"/>`;
@@ -124,18 +128,11 @@ const CG = (() => {
   const PLACE = { spd: [206.8, 196, 1], pod: [582.8, 196, 1], ign: [395.8, 403.7, 1], honda: [394.8, 266, 1] };
 
   const DEFS = `<defs>
-    <linearGradient id="cgCorpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d2d30"/><stop offset="1" stop-color="#19191b"/></linearGradient>
-    <linearGradient id="cgAro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#85888c"/><stop offset=".4" stop-color="#3b3c40"/><stop offset="1" stop-color="#1a1a1c"/></linearGradient>
-    <radialGradient id="cgFace"><stop offset="0" stop-color="#2c2c2f"/><stop offset="1" stop-color="#151516"/></radialGradient>
-    <radialGradient id="cgCubo" cx=".35" cy=".3"><stop offset="0" stop-color="#3c3d41"/><stop offset=".7" stop-color="#151517"/></radialGradient>
-    <linearGradient id="cgMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0f2"/><stop offset=".45" stop-color="#9da2a8"/><stop offset=".6" stop-color="#d7dadd"/><stop offset="1" stop-color="#70757c"/></linearGradient>
-    <linearGradient id="cgDomo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f3033"/><stop offset=".5" stop-color="#1b1b1d"/><stop offset="1" stop-color="#141415"/></linearGradient>
-    <linearGradient id="cgTampa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37383a"/><stop offset="1" stop-color="#1f2021"/></linearGradient>
-    <linearGradient id="cgVidro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="cgBorda" gradientUnits="userSpaceOnUse" cx="0" cy="12" r="147"><stop offset=".84" stop-opacity="0"/><stop offset="1" stop-opacity=".5"/></radialGradient>
+    <linearGradient id="cgLeque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#717481"/><stop offset="1" stop-color="#33363f"/></linearGradient>
     <!-- trama das lentes: gotinhas em fileiras desencontradas, como o prisma do plástico -->
     <pattern id="cgTrama" width="6.4" height="5.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)"><ellipse cx="1.6" cy="1.4" rx="1.05" ry="1.6" fill="#fff"/><ellipse cx="4.8" cy="4.2" rx="1.05" ry="1.6" fill="#fff"/></pattern>
     <mask id="cgTramaM" maskUnits="userSpaceOnUse" x="-70" y="-130" width="140" height="80"><rect x="-70" y="-130" width="140" height="80" fill="url(#cgTrama)"/></mask>
-    <filter id="cgGrao" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .53  0 0 0 .5 -.2"/><feComposite in2="SourceAlpha" operator="in" result="g"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="g"/></feMerge></filter>
   </defs>`;
 
   const CONTROLS = `<div>
@@ -158,12 +155,14 @@ const CG = (() => {
 
   /**
    * Desenha o painel dentro de `target` (um <g> do SVG) e liga os controles em #ctl.
+   * fundo: imagem renderizada das peças (ocupa o viewBox inteiro)
    * place: { spd | pod | ign | honda: [x, y, escala] } para mudar de lugar qualquer peça (o resto fica na posição original); null tira a peça
    */
-  function build({ target, place = {} }) {
+  function build({ target, place = {}, fundo }) {
     const root = target.ownerSVGElement, pl = { ...PLACE, ...place };
     root.insertAdjacentHTML('afterbegin', DEFS);
-    target.innerHTML = Object.entries(pl).filter(([, lugar]) => lugar).map(([k, [x, y, s]]) => `<g transform="translate(${x},${y}) scale(${s})">${PARTS[k]()}</g>`).join('');
+    const v = root.viewBox.baseVal;
+    target.innerHTML = `<image class="fundo" href="${fundo}" x="${v.x}" y="${v.y}" width="${v.width}" height="${v.height}"/>` + Object.entries(pl).filter(([, lugar]) => lugar).map(([k, [x, y, s]]) => `<g transform="translate(${x},${y}) scale(${s})">${PARTS[k]()}</g>`).join('');
 
     $('ctl').innerHTML = CONTROLS;
     const lamp = Object.fromEntries(Object.entries(LAMPS).map(([id, [label, , , c]]) => {
@@ -180,7 +179,7 @@ const CG = (() => {
     // balanço da boia: desvio = quanto o ponteiro está fora do lugar agora; prox = número da próxima ida (IDAS = parado)
     let desvio = 0, durIda = 0, prox = IDAS, sinal = 1, fim = 0;
     const parar = () => { prox = IDAS; desvio = durIda = fim = 0; };
-    const rot = (id, a) => $(id).style.transform = `rotate(${a}deg)`;
+    const rot = (id, a) => { const e = $(id).style, l = Math.sin((a + 25) * RAD) * 50; e.transform = `rotate(${a}deg)`; e.setProperty('--fe', 50 + l + '%'); e.setProperty('--fd', 50 - l + '%'); };
     const fuel = () => {
       $('nFuel').style.transitionDuration = durIda ? durIda + 'ms' : '.6s';
       rot('nFuel', (ligada ? fuelAngle($('comb').value / 100) : DESCANSO) + desvio);
@@ -224,6 +223,7 @@ const CG = (() => {
       }
       requestAnimationFrame(frame);
     })(last);
+    if (typeof Controle !== 'undefined') Controle.hodometro(() => odo, k => odo = k, 99999);
     if (typeof Controle !== 'undefined') Controle.ligar(VEICULO); // controle de videogame, se o controle.js estiver junto
   }
 

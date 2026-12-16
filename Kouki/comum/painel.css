@@ -1,0 +1,25 @@
+/* Base dos painéis Kouki feitos a partir de dez/2026. Cada painel define --marca, --verm (escala), --luz e --halo (cor dela com o farol ligado) e a fonte. */
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;background:#000;color:#dde;font:13px system-ui,sans-serif}
+#tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#111316}
+#ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#22262b;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#d9dbe0;border-color:#d9dbe0;color:#111}
+body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+svg#p text{text-anchor:middle;dominant-baseline:central;fill:var(--marca,#f2f2f2)}
+.marcas .c{stroke:var(--marca)}.marcas .v{stroke:var(--verm)}.marcas .z{fill:var(--verm)}svg#p .marcas text.v{fill:var(--verm)}.marcas .fio{fill:var(--fio,#777b82)}
+.impresso .c{stroke:#15140f}.impresso .v{stroke:#d3160c}.impresso .z{fill:#d3160c}svg#p .impresso text{fill:#15140f}svg#p .impresso text.v{fill:#d3160c}
+/* farol ligado: a luz atrás do acetato acende a escala; faces claras acendem inteiras (quadro da noite) e a escala impressa fica na sombra */
+#quadro,#noite,.marcas,.lamina{transition:filter .35s,opacity .35s}.marcas *{transition:stroke .35s,fill .35s}#noite{opacity:0}
+svg.lit #quadro{filter:brightness(.64)}svg.lit #noite{opacity:1}
+svg.lit .marcas{filter:drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 8px var(--halo))}
+svg.lit .marcas.quente{filter:drop-shadow(0 0 2px rgba(255,70,45,.6)) drop-shadow(0 0 8px rgba(255,40,20,.45))}
+svg.lit .marcas .c{stroke:var(--luz)}svg#p.lit .marcas text:not(.v){fill:var(--luz)}svg.lit .marcas .v{stroke:#ff4f3e}svg.lit .marcas .z{fill:#ff3a28}svg#p.lit .marcas text.v{fill:#ff4f3e}svg.lit .marcas .fio{fill:var(--luz)}
+svg.lit .lamina{filter:brightness(1.15) drop-shadow(0 0 4px rgba(255,80,30,.75))}
+
+.ico .ch{fill:var(--off,#2c2e33);fill-rule:evenodd}
+.ico.on{filter:drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 8px var(--c))}.ico.on .ch{fill:var(--c)}
+.seg{fill:var(--lcd,#eaf1ff);opacity:.05}.seg.on{opacity:1}.lcd{filter:drop-shadow(0 0 4px var(--lcdHalo,rgba(170,200,255,.45)))}

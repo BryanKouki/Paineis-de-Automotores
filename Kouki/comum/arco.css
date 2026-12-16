@@ -1,0 +1,7 @@
+/* Os painéis de arco (Kouki Diesel Digital e Kouki Arc): tela moderna, giro atravessando a tela */
+  svg#p{--marca:#f6f4f0;--nome:#9b9690;--trilho:#24211e}
+  svg#p.lit{--marca:#ffc983;--nome:#b07a3a;--trilho:#2a1e10}   /* farol ligado: os textos brancos passam para âmbar e o brilho baixa */
+  svg#p text{font-family:'Encode Sans',sans-serif;font-stretch:108%;font-weight:600;font-variant-numeric:tabular-nums;transition:fill .3s}
+  svg#p text.nome{font-weight:500;fill:var(--nome)}svg#p .ini{text-anchor:start}svg#p .fim{text-anchor:end}svg#p text.verm{fill:#ff5a3c}
+  .trilho{fill:var(--trilho);transition:fill .3s}.zona{fill:#5a1710}.eco{fill:#35b45c}.risco{stroke:var(--marca)}
+  .ponta{stroke:#fff;stroke-linecap:round;filter:drop-shadow(0 0 4px #ffb04a) drop-shadow(0 0 10px #ff8a1e)}.ruim .ponta{filter:drop-shadow(0 0 4px #ff5a3c) drop-shadow(0 0 10px #ff2a14)}

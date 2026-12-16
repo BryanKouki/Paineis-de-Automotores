@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Cullinan</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400&family=Rubik:wght@400;500&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#000;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#111316}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#22262b;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#d9dbe0;border-color:#d9dbe0;color:#111}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  body.so #p *{visibility:hidden}body.so #p .mostra,body.so #p .mostra *{visibility:visible}
+  svg#p text{text-anchor:middle;dominant-baseline:central;fill:#f3f0e8}
+  svg#p text.esc{font-family:'Jost',sans-serif;font-weight:400}
+  svg#p text.rot{font-family:'Jost',sans-serif;font-weight:400;letter-spacing:.12em;fill:#b4b8bf}
+  svg#p text.num{font-family:'Rubik',sans-serif;font-weight:400}
+  .marcas .c1{fill:#f3f0e8}.marcas .c2{stroke:#b9bcc2}.marcas .c3{fill:#5d6168}.marcas .v{fill:#e0574a}.marcas line.v{stroke:#c9473b}.marcas .z{fill:#b3261e}svg#p .marcas text.v{fill:#e0574a}
+  /* farol ligado: LEDs branco-quentes atrás do acetato acendem a escala e os ponteiros; o resto escurece */
+  #quadro,.marcas,.lamina{transition:filter .35s}.marcas *{transition:stroke .35s,fill .35s}
+  svg.lit #quadro{filter:brightness(.68)}svg.lit .marcas{filter:drop-shadow(0 0 2px rgba(255,214,150,.5)) drop-shadow(0 0 9px rgba(255,196,120,.34))}svg.lit .marcas.quente{filter:drop-shadow(0 0 2px rgba(255,70,45,.6)) drop-shadow(0 0 8px rgba(255,40,20,.45))}
+  svg.lit .marcas .c1,svg#p.lit .marcas text:not(.v){fill:#ffe9c4}svg.lit .marcas .c2{stroke:#ffd9a0}svg.lit .marcas .c3{fill:#b08f60}svg.lit .marcas .v,svg.lit .marcas .z,svg#p.lit .marcas text.v{fill:#ff5a44}svg.lit .marcas line.v{stroke:#ff5a44}
+  svg.lit .lamina{filter:brightness(1.15) drop-shadow(0 0 4px rgba(255,214,150,.75))}
+  .ico .ch{fill:var(--off,#2c2e33);fill-rule:evenodd}
+  .ico.on{filter:drop-shadow(0 0 3px var(--c))}.ico.on .ch{fill:var(--c)}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Cullinan"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>RPM <input id="rpm" type="range" min="0" max="8000" step="50" value="0"></label>
+  <label>km/h <input id="vel" type="range" min="0" max="260" value="0"></label>
+  <span class="grupo">Marcha <button id="mMenos">−</button><output id="marchaO">N</output><button id="mMais">+</button></span>
+  <label>Comb. % <input id="comb" type="range" min="0" max="100" value="70"></label>
+  <label>Água °C <input id="agua" type="range" min="50" max="130" value="50"></label>
+  <label>Óleo bar <input id="oleoP" type="range" min="0" max="8" step=".1" value="0"></label>
+  <label>Óleo °C <input id="oleoT" type="range" min="40" max="150" value="40"></label>
+  <label>Bateria V <input id="volts" type="range" min="10" max="15" step=".1" value="12.4"></label>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button data-luz="dir">▶</button><button data-luz="baixo">Farol baixo</button><button data-luz="alto">Farol alto</button><button data-luz="neblina">Neblina</button><button data-luz="freio">Freio de mão</button><button data-luz="avisos">Avisos</button></span>
+  <button id="zera">Reset</button>
+</div>
+<script src="../comum/luzes_cs2.js"></script>
+<script>
+// Kouki Cullinan: painel semi-analógico de carro de luxo. As peças (aros de alumínio escovado com friso champanhe, faces de acetato, tela sob
+// vidro, tampas de metal) são a imagem renderizada por scripts/cullinan_quadro.py; aqui vão escala, tela e ponteiros.
+// O desenho: (aros finos com filete champanhe, fundo preto fosco, traços
+// afilados, ponteiros finos iluminados, indicadores pequenos no vão da escala) e um mostrador digital limpo no centro com os valores exatos.
+// Tudo desenhado por geometria (ângulo 0° = para cima, sentido horário, como na Ghost). Textos do painel em inglês.
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('p'), f = n => +n.toFixed(2);
+const el = (pai, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; pai.appendChild(e); return e; };
+const rad = a => a * Math.PI / 180, pt = (cx, cy, r, a) => [cx + r * Math.sin(rad(a)), cy - r * Math.cos(rad(a))];
+const setor = (cx, cy, r0, r1, a0, a1) => { const [p, q, s, t] = [pt(cx, cy, r1, a0), pt(cx, cy, r1, a1), pt(cx, cy, r0, a1), pt(cx, cy, r0, a0)], g = a1 - a0 > 180 ? 1 : 0;
+  return `M${f(p[0])},${f(p[1])}A${r1},${r1} 0 ${g} 1 ${f(q[0])},${f(q[1])}L${f(s[0])},${f(s[1])}A${r0},${r0} 0 ${g} 0 ${f(t[0])},${f(t[1])}Z`; };
+const CHAMP = 'url(#champ)';
+
+svg.innerHTML = `<defs>
+  <linearGradient id="champ" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efdcb4"/><stop offset=".5" stop-color="#b8976a"/><stop offset="1" stop-color="#e3cb9c"/></linearGradient>
+  <linearGradient id="volume"><stop offset="0" stop-color="#000" stop-opacity=".38"/><stop offset=".4" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+  <filter id="desf" x="-150%" y="-30%" width="400%" height="160%"><feGaussianBlur stdDeviation="2.6"/></filter>
+</defs>`;
+const fundo = el(svg, 'g'), marcas = el(svg, 'g', { class: 'marcas' }), sombras = el(svg, 'g'), vivo = el(svg, 'g');
+el(fundo, 'image', { id: 'quadro', href: 'quadro.webp', width: 1280, height: 480 });
+const linhaR = (g, cx, cy, r0, r1, a, cls, w) => { const [p, q] = [pt(cx, cy, r0, a), pt(cx, cy, r1, a)]; el(g, 'line', { x1: f(p[0]), y1: f(p[1]), x2: f(q[0]), y2: f(q[1]), class: cls, 'stroke-width': w }); };
+
+// ponteiro automotivo: agulha fina afilada com volume e a sombra caindo na face, contrapeso curto, tampa de metal parada por cima
+function ponteiro(pai, cx, cy, L, cauda, base, cubo) {
+  const d = `M${cx - base},${cy}L${cx - .7},${cy - L}L${cx + .7},${cy - L}L${cx + base},${cy}L${cx + base * .8},${cy + cauda}H${cx - base * .8}Z`, k = cubo / 16;
+  const s = el(sombras, 'path', { d, opacity: .7, filter: 'url(#desf)' }); el(sombras, 'circle', { cx, cy: cy + 3 + 4 * k, r: cubo * 1.08, opacity: .65, filter: 'url(#desf)' });
+  const g = el(pai, 'g', { class: 'agulha' }), gira_ = el(g, 'g', { class: 'lamina' });
+  el(gira_, 'path', { d, fill: '#f6f2e8' });
+  el(gira_, 'path', { d: `M${cx - .7},${cy - L}L${cx + .7},${cy - L}L${cx + base * .45},${cy - L * .8}H${cx - base * .45}Z`, fill: '#e8553f' });   // ponta acesa
+  el(gira_, 'path', { d, fill: 'url(#volume)' });
+  el(g, 'image', { href: 'cubo.webp', x: f(cx - cubo * 1.02), y: f(cy - cubo * 1.02), width: f(cubo * 2.04), height: f(cubo * 2.04) });
+  const gira = a => { gira_.setAttribute('transform', `rotate(${f(a)} ${cx} ${cy})`); s.setAttribute('transform', `translate(${f(2 * k)},${f(3 + 5 * k)}) rotate(${f(a)} ${cx} ${cy})`); }; gira.g = g; return gira;
+}
+
+// ---- mostrador (aro e face são da imagem): traços afilados, números leves ----
+function mostrador(cx, cy, R, o) {
+  const g = marcas, ang = v => o.a0 + (o.a1 - o.a0) * (v - o.min) / (o.max - o.min), T = R - 20;
+  el(g, 'path', { d: setor(cx, cy, T - .35, T + .35, o.a0, o.a1), class: 'c3' });
+  if (o.vermelho != null) el(g, 'path', { d: setor(cx, cy, T - 4, T, ang(o.vermelho), o.a1), class: 'z' });
+  const verm = v => o.vermelho != null && v >= o.vermelho - 1e-9;
+  for (let v = o.min; v <= o.max + 1e-9; v += o.passo) {
+    const a = ang(v), k = (v - o.min) / o.maior, maior = Math.abs(k - Math.round(k)) < 1e-6, km = (v - o.min) / o.medio, medio = Math.abs(km - Math.round(km)) < 1e-6;
+    if (maior) {   // traço maior afilado: largo por fora, fino por dentro
+      const [p1, p2, p3, p4] = [pt(cx, cy, T, a - .55), pt(cx, cy, T, a + .55), pt(cx, cy, T - 19, a + .4), pt(cx, cy, T - 19, a - .4)];
+      el(g, 'path', { d: `M${f(p1[0])},${f(p1[1])}L${f(p2[0])},${f(p2[1])}L${f(p3[0])},${f(p3[1])}L${f(p4[0])},${f(p4[1])}Z`, class: verm(v) ? 'v' : 'c1' });
+      const txt = String(v / o.divisor), meiaL = txt.length * o.fonte * .29, meiaA = o.fonte * .36;
+      const [nx, ny] = pt(cx, cy, T - 30 - Math.abs(Math.sin(rad(a))) * meiaL - Math.abs(Math.cos(rad(a))) * meiaA, a);
+      el(g, 'text', { x: f(nx), y: f(ny), class: 'esc' + (verm(v) ? ' v' : ''), 'font-size': o.fonte }, txt);
+    } else linhaR(g, cx, cy, T, T - (medio ? 11 : 6), a, verm(v) ? 'v' : 'c2', medio ? 1.4 : .9);
+  }
+  el(g, 'text', { x: cx, y: cy - 66, class: 'rot', 'font-size': 16 }, o.rotulo);
+  // indicador pequeno embaixo (temperatura no conta-giros, combustível no velocímetro), no vão da escala
+  const n = o.inset, px = cx, py = cy + 148, r = 56, ai = v => -55 + 110 * (v - n.min) / (n.max - n.min);
+  el(g, 'path', { d: setor(px, py, r - .3, r + .3, -55, 55), class: 'c3' });
+  el(g, 'path', { d: setor(px, py, r - 4, r, ...(n.alerta[0] === n.min ? [-55, ai(n.alerta[1])] : [ai(n.alerta[0]), 55])), class: 'z' });
+  for (let i = 0; i <= 4; i++) linhaR(g, px, py, r, r - (i % 2 ? 5 : 9), -55 + 27.5 * i, 'c2', i % 2 ? .9 : 1.4);
+  n.rotulos.forEach((t, i) => { const [x, y] = pt(px, py, r, i ? 55 : -55); el(g, 'text', { x: f(x), y: f(y + 20), class: 'esc', 'font-size': 20 }, t); });   // embaixo da ponta do arco, longe dos números da escala
+  const agulha = ponteiro(vivo, px, py, r - 3, 10, 1.7, 7);
+  return { ang, cx, cy, ponto: v => agulha(ai(Math.min(n.max, Math.max(n.min, v)))), icone: [px, py + 30], agulha: agulha.g };
+}
+
+// ---- os dois mostradores ----
+const R = 228, TC = [248, 240], VC = [1032, 240];
+const TAC = mostrador(...TC, R, { min: 0, max: 8000, a0: -135, a1: 135, passo: 100, medio: 500, maior: 1000, divisor: 1000, vermelho: 7000, fonte: 36, rotulo: 'r/min ×1000',
+  inset: { min: 50, max: 130, alerta: [115, 130], rotulos: ['C', 'H'] } });
+const VEL = mostrador(...VC, R, { min: 0, max: 260, a0: -135, a1: 135, passo: 2, medio: 10, maior: 20, divisor: 1, fonte: 25, rotulo: 'km/h',
+  inset: { min: 0, max: 100, alerta: [0, 12.5], rotulos: ['E', 'F'] } });
+const pRpm = ponteiro(vivo, ...TC, R - 24, 38, 3.4, 20), pVel = ponteiro(vivo, ...VC, R - 24, 38, 3.4, 20);
+const pAgua = TAC.ponto, pComb = VEL.ponto;
+
+// ---- centro: marcha, velocidade exata, leituras do motor, hodômetro (mostrador digital limpo, filetes finos) ----
+el(fundo, 'circle', { cx: 640, cy: 114, r: 32, fill: 'none', stroke: CHAMP, 'stroke-width': 1 });
+const marchaTxt = el(vivo, 'text', { x: 640, y: 115, class: 'num', 'font-size': 40, style: 'font-weight:500' }, 'N');
+const velTxt = el(vivo, 'text', { x: 640, y: 192, class: 'num', 'font-size': 76 }, '0');
+el(fundo, 'text', { x: 640, y: 240, class: 'rot', 'font-size': 15 }, 'km/h');
+const linha = (y, x0 = 512, x1 = 768) => el(fundo, 'line', { x1: x0, y1: y, x2: x1, y2: y, stroke: CHAMP, 'stroke-width': .7, opacity: .55 });
+linha(260); linha(334);
+[597, 683].forEach(x => el(fundo, 'line', { x1: x, y1: 270, x2: x, y2: 324, stroke: '#34373c', 'stroke-width': .8 }));
+const LEIT = [['OIL bar', 554, 'oleoP', 1], ['OIL °C', 640, 'oleoT', 0], ['BATT V', 726, 'volts', 1]].map(([r, x, k, d]) => {
+  el(fundo, 'text', { x, y: 279, class: 'rot', 'font-size': 13 }, r);
+  return [k, d, el(vivo, 'text', { x, y: 308, class: 'num', 'font-size': 32 }, '')];
+});
+el(fundo, 'text', { x: 576, y: 351, class: 'rot', 'font-size': 13 }, 'TRIP km');
+el(fundo, 'text', { x: 704, y: 351, class: 'rot', 'font-size': 13 }, 'ODO km');
+const tripTxt = el(vivo, 'text', { x: 576, y: 377, class: 'num', 'font-size': 26 }, ''), odoTxt = el(vivo, 'text', { x: 704, y: 377, class: 'num', 'font-size': 26 }, '');
+
+// ---- luzes: setas e faróis em cima; avisos embaixo (todas desenhadas no mesmo traço fino, numa grade 24x24) ----
+// Símbolos: os da imagem dele (referencias/luzes referencia.png, decalcados em luzes_cs2.js) e, faróis e setas, da tabela dele,
+// todos na mesma escala (px da imagem dele). Lanterna e porta não estão na imagem dele: ficam de fora (como no CS2).
+// o vermelho da escala acende vermelho: sai do grupo das outras marcas, que tem o halo da luz do painel
+const quente = el(svg, 'g', { class: 'marcas quente' }); marcas.after(quente); quente.append(...marcas.querySelectorAll('.v,.z'));
+const COR = { verde: '#38c96a', azul: '#3d7dff', ambar: '#f0a020', vermelha: '#e2412f' };
+const ESPIAS = {};
+function icone(id, x, y, esc) {
+  const L = LUZES[id], g = el(fundo, 'g', { class: 'ico', transform: `translate(${x},${y}) scale(${esc})`, style: `--c:${COR[L.cor]}` });
+  el(g, 'path', { d: L.d, class: 'ch' });
+  return ESPIAS[id] = g;
+}
+[['esq', 524], ['baixo', 598], ['alto', 682], ['dir', 756]].forEach(([id, x]) => icone(id, x, 46, .27));
+['neblina', 'freio', 'bat', 'oleo', 'motor'].forEach((id, i) => icone(id, 640 + (i - 2) * 62, 440, .25));
+for (const [id, p] of [['agua', TAC.icone], ['comb', VEL.icone]]) icone(id, ...p, .18).style.setProperty('--off', '#4a4c52');   // dentro dos indicadores pequenos, acendem no limite
+
+// ---- estado e simulação ----
+const MARCHAS = ['R', 'N', 1, 2, 3, 4, 5, 6];
+const INICIAL = { auto: false, rpm: 0, vel: 0, marcha: 'N', comb: 70, agua: 50, oleoP: 0, oleoT: 40, volts: 12.4, trip: 0, odo: 12480.6,
+  luzes: { esq: false, dir: false, baixo: false, alto: false, neblina: false, freio: false, avisos: false } };
+let E = structuredClone(INICIAL);
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), GHOST = q.get('ghost');
+if (GHOST) document.body.classList.add('ghost');
+function desenha() {
+  pRpm(TAC.ang(Math.min(8000, E.rpm))); pVel(VEL.ang(Math.min(260, E.vel)));
+  marchaTxt.textContent = E.marcha; velTxt.textContent = Math.round(E.vel);
+  pComb(E.comb); pAgua(E.agua);
+  for (const [k, d, t] of LEIT) t.textContent = E[k].toFixed(d);
+  tripTxt.textContent = E.trip.toFixed(1); odoTxt.textContent = String(Math.floor(E.odo)).padStart(6, '0');
+  svg.classList.toggle('lit', E.luzes.baixo || E.luzes.alto);   // farol ligado acende o acetato
+  const L = E.luzes, pisca = q.has('parado') || Math.floor(Date.now() / 400) % 2 === 0, av = L.avisos;
+  const acesa = { esq: L.esq && pisca, dir: L.dir && pisca, baixo: L.baixo, alto: L.alto, neblina: L.neblina, freio: L.freio || av,
+    bat: L.bat || av, oleo: L.oleo || av, motor: L.motor || av, comb: E.comb <= 12.5 || av, agua: E.agua > 115 || av };
+  for (const k in ESPIAS) ESPIAS[k].classList.toggle('on', !!acesa[k]);
+  $('marchaO').textContent = E.marcha;
+  for (const k of ['rpm', 'vel', 'comb', 'agua', 'oleoP', 'oleoT', 'volts']) $(k).value = E[k];
+  $('auto').textContent = E.auto ? '⏸ Parar' : '▶ Rodar'; $('auto').setAttribute('aria-pressed', E.auto);
+  document.querySelectorAll('[data-luz]').forEach(b => b.setAttribute('aria-pressed', L[b.dataset.luz]));
+}
+$('auto').onclick = () => { E.auto = !E.auto; if (E.auto && typeof E.marcha !== 'number') E.marcha = 1; desenha(); };
+for (const k of ['rpm', 'vel', 'comb', 'agua', 'oleoP', 'oleoT', 'volts']) $(k).oninput = e => { E[k] = +e.target.value; desenha(); };
+$('mMenos').onclick = () => { E.marcha = MARCHAS[Math.max(0, MARCHAS.indexOf(E.marcha) - 1)]; desenha(); };
+$('mMais').onclick = () => { E.marcha = MARCHAS[Math.min(MARCHAS.length - 1, MARCHAS.indexOf(E.marcha) + 1)]; desenha(); };
+$('zera').onclick = () => { E = structuredClone(INICIAL); desenha(); };
+document.querySelectorAll('[data-luz]').forEach(b => b.onclick = () => { E.luzes[b.dataset.luz] = !E.luzes[b.dataset.luz]; desenha(); });
+for (const k of ['rpm', 'vel', 'comb', 'agua', 'oleoP', 'oleoT', 'volts', 'trip', 'odo']) if (q.has(k)) E[k] = +q.get(k);
+if (q.has('marcha')) E.marcha = isNaN(+q.get('marcha')) ? q.get('marcha') : +q.get('marcha');
+if (q.get('luzes') === '1') for (const k in E.luzes) E.luzes[k] = true;
+const REL = { R: -.009, N: 0, 1: .0105, 2: .0175, 3: .025, 4: .032, 5: .039, 6: .046 };   // km/h por rpm em cada marcha
+if (!GHOST && !q.has('parado')) setInterval(() => {
+  if (E.auto) { E.rpm += 90; if (E.rpm >= 6800) { const i = MARCHAS.indexOf(E.marcha); if (i < MARCHAS.length - 1) { E.marcha = MARCHAS[i + 1]; E.rpm = 4300; } else { E.marcha = 1; E.rpm = 1800; } }
+    E.agua = Math.min(92, E.agua + .05); E.oleoT = Math.min(104, E.oleoT + .04); E.oleoP = 1.2 + E.rpm / 1600; E.volts = 14.1; }
+  if (REL[E.marcha]) E.vel = Math.abs(REL[E.marcha]) * E.rpm;
+  E.trip += E.vel / 3600 * .05; E.odo += E.vel / 3600 * .05;
+  desenha();
+}, 50);
+desenha();
+// Ghost: ?ghost=fundo (painel apagado, sem ponteiros nem números), agulha&n= (só o ponteiro, apontando para cima),
+// luz&n= (só a luz acesa), marcha&n= (só o número da marcha)
+if (GHOST) {
+  const so = e => { document.body.classList.add('so'); e.classList.add('mostra'); };
+  const AG = { rpm: pRpm.g, vel: pVel.g, agua: TAC.agulha, comb: VEL.agulha }, n = q.get('n');
+  if (GHOST === 'fundo') { vivo.style.display = sombras.style.display = 'none'; for (const k in ESPIAS) ESPIAS[k].classList.remove('on'); }
+  if (GHOST === 'agulha') { ({ rpm: pRpm, vel: pVel })[n]?.(0); if (n === 'agua') pAgua(90); if (n === 'comb') pComb(50); so(AG[n]); }
+  if (GHOST === 'luz') { ESPIAS[n].classList.add('on'); so(ESPIAS[n]); }
+  if (GHOST === 'marcha') { marchaTxt.textContent = n; so(marchaTxt); }
+}
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Vectra Elite/som.js"></script>
+<script src="../../dirigir.js" data-carro="luxo"></script>
+</body>
+</html>

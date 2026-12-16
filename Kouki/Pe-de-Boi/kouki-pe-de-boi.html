@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Pé-de-Boi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#000;color:#ddd;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#141414}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #555;background:#242424;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#ff6a2b;border-color:#ff6a2b;color:#111}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  svg#p text{font-family:'Archivo',sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;fill:#f2f2ee}
+  svg#p text.rot{font-weight:600;fill:#a9a9a4}
+  .marcas line{stroke:#f2f2ee}.marcas line.v{stroke:#e2412f}svg#p .marcas text.v{fill:#e2412f}
+  .ico .ch{fill:#3e3e42;fill-rule:evenodd}.ico .halo{fill:var(--c);opacity:0;filter:url(#luzLente)}
+  .ico.on .ch{fill:var(--c);filter:drop-shadow(0 0 14px var(--c))}.ico.on .halo{opacity:.26}
+  /* farol ligado: a lâmpada atrás do acetato acende a escala (âmbar, lâmpada comum) e o resto escurece */
+  #quadro,.marcas,.agulha{transition:filter .35s}.marcas *{transition:stroke .35s,fill .35s}
+  svg.lit #quadro{filter:brightness(.62)}svg.lit .marcas{filter:drop-shadow(0 0 2px rgba(255,150,50,.55)) drop-shadow(0 0 8px rgba(255,130,30,.35))}svg.lit .marcas.quente{filter:drop-shadow(0 0 2px rgba(255,70,45,.6)) drop-shadow(0 0 8px rgba(255,40,20,.45))}
+  svg.lit .marcas line:not(.v){stroke:#ffc27a}svg#p.lit .marcas text:not(.v),svg#p.lit .rolos text{fill:#ffc27a}svg.lit .marcas .v{stroke:#ff4a33}svg#p.lit .marcas text.v{fill:#ff4a33;stroke:none}
+  svg.lit .agulha{filter:brightness(1.12) drop-shadow(0 0 4px rgba(255,90,30,.7))}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Pé-de-Boi"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>km/h <input id="vel" type="range" min="0" max="180" value="0"></label>
+  <label>Comb. % <input id="comb" type="range" min="0" max="100" value="60"></label>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button data-luz="dir">▶</button><button data-luz="baixo">Farol baixo</button><button data-luz="alto">Farol alto</button><button data-luz="freio">Freio de mão</button><button data-luz="agua">Temperatura</button><button data-luz="bat">Bateria</button><button data-luz="oleo">Óleo</button><button data-luz="motor">Injeção</button></span>
+  <button id="zera">Reset</button>
+</div>
+<script src="../comum/luzes_cs2.js"></script>
+<script>
+// Kouki Pé-de-Boi: o painel da versão mais pelada do carro. Velocímetro, um marcador de combustível do mesmo tamanho
+// no lugar onde iria o conta-giros, hodômetro de rolinhos e as luzes; temperatura é só luz. Plástico preto, branco e um laranja.
+// As peças (aros de plástico, faces, janelas, lentes) são a imagem renderizada por scripts/pe_de_boi_quadro.py; aqui vão escala, rolinhos e ponteiros.
+// Geometria: 0° = para cima, sentido horário (como na Ghost). Textos do painel em inglês.
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('p'), f = n => +n.toFixed(2);
+const el = (pai, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; pai.appendChild(e); return e; };
+const rad = a => a * Math.PI / 180, pt = (cx, cy, r, a) => [cx + r * Math.sin(rad(a)), cy - r * Math.cos(rad(a))];
+
+svg.innerHTML = `<defs>
+  <linearGradient id="barra"><stop offset="0" stop-color="#b93a0e"/><stop offset=".3" stop-color="#ff5f22"/><stop offset=".6" stop-color="#ff6a2c"/><stop offset="1" stop-color="#a8340c"/></linearGradient>
+  <linearGradient id="curva" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".95"/><stop offset=".32" stop-color="#000" stop-opacity=".12"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>
+  <filter id="desf" x="-150%" y="-30%" width="400%" height="160%"><feGaussianBlur stdDeviation="3"/></filter><filter id="luzLente" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="38"/></filter>
+</defs>`;
+const fundo = el(svg, 'g'), marcas = el(svg, 'g', { class: 'marcas' }), vivo = el(svg, 'g');
+el(fundo, 'image', { id: 'quadro', href: 'quadro.webp', width: 1280, height: 480 });
+
+// ---- os dois mostradores, iguais: velocímetro (esq.) e combustível (dir.) ----
+const VC = [228, 240], CC = [1052, 240], rT = 190;
+function mostrador(cx, cy, o) {
+  const ang = v => -135 + 270 * Math.min(1, Math.max(0, v / o.max));
+  for (let i = 0; i <= o.n; i++) { const v = o.max * i / o.n, k = i % o.maior === 0 ? 0 : i % o.medio === 0 ? 1 : 2;
+    const [p, q] = [pt(cx, cy, rT, ang(v)), pt(cx, cy, rT - [24, 16, 10][k], ang(v))];
+    el(marcas, 'line', { x1: f(p[0]), y1: f(p[1]), x2: f(q[0]), y2: f(q[1]), class: v <= (o.reserva ?? -1) ? 'v' : null, 'stroke-width': [6, 4, 2.5][k] });
+    const t = o.rotulo(v); if (t != null) { const s = rad(ang(v)), [x, y] = pt(cx, cy, rT - 33 - o.fonte * (.29 * t.length * Math.abs(Math.sin(s)) + .36 * Math.abs(Math.cos(s))), ang(v));   // mesma folga até o traço para todo número
+      el(marcas, 'text', { x: f(x), y: f(y), 'font-size': o.fonte, class: v <= (o.reserva ?? -1) ? 'v' : null }, t); } }
+  el(marcas, 'text', { x: cx, y: cy - 66, class: 'rot', 'font-size': 22 }, o.nome);
+  return ang;
+}
+const ANG = {
+  vel: mostrador(...VC, { max: 180, n: 36, maior: 4, medio: 2, fonte: 36, nome: 'km/h', rotulo: v => v % 20 === 0 ? String(v) : null }),
+  comb: mostrador(...CC, { max: 100, n: 16, maior: 4, medio: 2, fonte: 46, nome: 'FUEL', reserva: 12.5, rotulo: v => ({ 0: 'E', 50: '1/2', 100: 'F' })[v] }),
+};
+console.assert(ANG.vel(0) === -135 && ANG.vel(90) === 0 && ANG.vel(999) === 135 && ANG.comb(50) === 0, 'escala errada');
+
+// ---- hodômetro de rolinhos: o último gira contínuo, cada um dos outros só anda enquanto o da direita passa de 9 para 0 ----
+const rolos = (x, y, n, w, h) => { const g = el(vivo, 'g', { class: 'rolos' }), fitas = [];   // x, y = meio da janela
+  el(g, 'clipPath', { id: 'janela' }).innerHTML = `<rect x="${x - n * w / 2}" y="${y - h / 2}" width="${n * w}" height="${h}"/>`;
+  const tiras = el(g, 'g', { 'clip-path': 'url(#janela)' });
+  for (let i = 0; i < n; i++) { const cx = x + (i - (n - 1) / 2) * w, t = el(tiras, 'g'); for (let k = -1; k <= 10; k++) el(t, 'text', { x: cx, y: y + 1 - k * h * .78, 'font-size': 30 }, (k + 10) % 10); fitas.push(t);
+    if (i) el(g, 'line', { x1: cx - w / 2, x2: cx - w / 2, y1: y - h / 2, y2: y + h / 2, stroke: '#000', 'stroke-width': 1.6 }); }
+  el(g, 'rect', { x: x - n * w / 2, y: y - h / 2, width: n * w, height: h, fill: 'url(#curva)' });
+  return v => { for (let i = 0; i < n; i++) { const p = 10 ** i, pos = i ? Math.floor(v / p) % 10 + Math.max(0, v % p - (p - 1)) : v % 10; fitas[n - 1 - i].setAttribute('transform', `translate(0,${f(pos * h * .78)})`); } }; };
+const poeOdo = rolos(...[VC[0], VC[1] + 141], 6, 24, 44);
+
+// ---- ponteiros: barra reta de plástico com a sombra caindo na face, tampa de plástico fosco ----
+function ponteiro(cx, cy) {
+  const d = 'M-4.5,44V-172L0,-180L4.5,-172V44Z', s = el(vivo, 'path', { d, fill: '#000', opacity: .7, filter: 'url(#desf)' }), g = el(vivo, 'g', { class: 'agulha' });
+  const lamina = el(g, 'path', { d, fill: 'url(#barra)' });
+  el(vivo, 'circle', { cx, cy: cy + 10, r: 29, fill: '#000', opacity: .7, filter: 'url(#desf)' }); el(vivo, 'image', { href: 'cubo.webp', x: cx - 28.6, y: cy - 28.6, width: 57.2, height: 57.2 });
+  return a => { s.setAttribute('transform', `translate(${cx + 2},${cy + 9}) rotate(${f(a)})`); lamina.setAttribute('transform', `translate(${cx},${cy}) rotate(${f(a)})`); };
+}
+const P = { vel: ponteiro(...VC), comb: ponteiro(...CC) };
+
+// ---- luzes: grade 3x3 de lentes fumê no meio; símbolos da imagem dele (luzes_cs2.js) e, faróis e setas, da tabela dele ----
+// o vermelho da escala acende vermelho: sai do grupo das outras marcas, que tem o halo da luz do painel
+const quente = el(svg, 'g', { class: 'marcas quente' }); marcas.after(quente); quente.append(...marcas.querySelectorAll('.v'));
+const COR = { verde: '#38c96a', azul: '#3d7dff', ambar: '#f0a020', vermelha: '#e2412f' };
+const ESPIAS = {};
+function icone(id, x, y, esc) {
+  const L = LUZES[id], g = el(fundo, 'g', { class: 'ico', transform: `translate(${x},${y}) scale(${esc})`, style: `--c:${COR[L.cor]}` });
+  el(g, 'circle', { r: 78, class: 'halo' });
+  el(g, 'path', { d: L.d, class: 'ch' });
+  ESPIAS[id] = g;
+}
+const LADO = 104, VAO = 12;
+['esq', 'alto', 'dir', 'baixo', 'agua', 'freio', 'bat', 'oleo', 'motor'].forEach((id, i) => {
+  const x = 640 + (i % 3 - 1) * (LADO + VAO), y = 240 + (Math.floor(i / 3) - 1) * (LADO + VAO);
+  icone(id, x, y, .36);
+});
+icone('comb', CC[0], CC[1] + 141, .22);
+
+// ---- estado e simulação ----
+const RESERVA = 12.5, INICIAL = { auto: false, t: 0, vel: 0, comb: 60, odo: 12480, luzes: {} };
+let E = structuredClone(INICIAL);
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+if (q.has('ghost')) document.body.classList.add('ghost');   // só o painel, 1280x480
+function desenha() {
+  for (const k in P) { P[k](ANG[k](E[k])); $(k).value = E[k]; }
+  poeOdo(E.odo);
+  svg.classList.toggle('lit', !!(E.luzes.baixo || E.luzes.alto));   // farol ligado acende o acetato
+  const pisca = q.has('parado') || Math.floor(Date.now() / 400) % 2 === 0;
+  for (const k in ESPIAS) ESPIAS[k].classList.toggle('on', k === 'comb' ? E.comb <= RESERVA : !!E.luzes[k] && (pisca || (k !== 'esq' && k !== 'dir')));
+  $('auto').textContent = E.auto ? '⏸ Parar' : '▶ Rodar'; $('auto').setAttribute('aria-pressed', E.auto);
+  document.querySelectorAll('[data-luz]').forEach(b => b.setAttribute('aria-pressed', !!E.luzes[b.dataset.luz]));
+}
+$('auto').onclick = () => { E.auto = !E.auto; desenha(); };
+for (const k in P) $(k).oninput = e => { E[k] = +e.target.value; desenha(); };
+$('zera').onclick = () => { E = structuredClone(INICIAL); desenha(); };
+document.querySelectorAll('[data-luz]').forEach(b => b.onclick = () => { E.luzes[b.dataset.luz] = !E.luzes[b.dataset.luz]; desenha(); });
+for (const k of ['vel', 'comb', 'odo']) if (q.has(k)) E[k] = +q.get(k);
+if (q.get('luzes') === '1') for (const k in ESPIAS) E.luzes[k] = true;
+if (!q.has('parado')) setInterval(() => {
+  if (E.auto) { E.vel = 55 - 55 * Math.cos(E.t += .012); E.comb = E.comb > 0 ? E.comb - .03 : 100; }   // anda de 0 a 110 e volta, gastando o tanque
+  E.odo += E.vel / 3600 * .05;
+  desenha();
+}, 50);
+desenha();
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Corsa GLS Millenium Super com conta giros/som.js"></script>
+<script src="../../dirigir.js" data-carro="popular"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Cup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#0e0f12;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1200px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#15181b}
+  #ctl label{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+  button[aria-pressed=true]{background:#2a7;border-color:#2a7;color:#fff}
+
+  /* paleta */
+  svg#p{--fundo:#000;--rotulo:#4b565c;--borda:#4b555b;--laranja:#f58200;--ciano:#00c8c8;--vermelho:#e52525;--texto:#fff;--apagado:#181a1e;--aroLed:#2b2f38;--icone:#262c30}
+  .fundo{fill:var(--fundo)}
+  .div{stroke:#191c22;stroke-width:1}
+  .interior{fill:var(--fundo)}.moldura{fill:none;stroke:var(--borda);stroke-width:1.5}
+  .moldura.laranja{stroke:var(--laranja);stroke-width:2.5}.moldura.ciano{stroke:var(--ciano);stroke-width:2.5}
+  .rotulo{fill:var(--rotulo)}.rotulo.laranja{fill:var(--laranja)}
+  text{font-family:'Chakra Petch',sans-serif;fill:var(--texto);dominant-baseline:central;font-variant-numeric:tabular-nums}
+  .tRot{font-size:15px;font-weight:500;text-anchor:middle}
+  .tVal{font-size:21px;font-weight:600;text-anchor:end}
+  .tMeio{text-anchor:middle}
+  .corrida{fill:var(--vermelho);font-size:19px;font-weight:700;text-anchor:start;letter-spacing:.5px}
+  .marcha{font-size:132px;font-weight:700;text-anchor:middle}
+  .led{fill:var(--apagado);stroke:var(--aroLed);stroke-width:1}
+  .icone{fill:none;stroke:var(--icone);stroke-width:2}.icone .ch{fill:var(--icone);fill-rule:evenodd;stroke:none}
+  .icone.on{stroke:#ffb000;filter:drop-shadow(0 0 3px #ff9000)}.icone.on .ch{fill:#ffb000}
+  #farolBaixo.on .ch{fill:#3fe050}#farolBaixo.on{filter:drop-shadow(0 0 3px #20d040)}   /* farol baixo: verde */
+  #farolAlto.on .ch{fill:#2f7bff}#farolAlto.on{filter:none}#farolAlto.on :not(.tampa){filter:drop-shadow(0 0 3px #1f5fff)}    /* farol alto: azul (o brilho não vai na tampa) */
+  .tampa{fill:#000;stroke:none}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 800 320" role="img" aria-label="Painel Kouki Cup"></svg></div>
+<div id="ctl">
+  <button id="corre" aria-pressed="false">▶ Volta</button>
+  <label>Acelerador <input id="acel" type="range" min="0" max="100" value="100"><output id="acelO">100%</output></label>
+  <label>Marcha <button id="mMenos">−</button><output id="marchaO">6</output><button id="mMais">+</button></label>
+  <button id="modo">Modo: DRY</button>
+  <button id="farolB">Farol: desligado</button>
+  <button id="alertas" aria-pressed="false">Alertas</button>
+  <button id="zera">Reset</button>
+</div>
+<script src="../comum/luzes_cs2.js"></script>
+<script>
+// Kouki Cup: tudo numa grade de 6 linhas (36 px de altura, 8 px entre elas); disposição da referência dele
+const G = {
+  W: 800, H: 320,
+  linha0: 48, alt: 36, vao: 8,                 // linha i começa em linha0 + i * (alt + vao)
+  modos: [34, 80], leit: [122, 162], meio: [296, 208], dir: [516, 218], icones: [742, 24], modo: 76,   // [x, largura]
+  rot: 96,                                     // largura do rótulo das leituras
+  folga: 12,                                   // dos números até a borda direita da célula
+  r: 5,                                        // cantos
+  shift: { y: 20, n: 16, passo: 22, r: 6, de: 1800, cheio: 7800, limite: 8400, pisca: 90,   // acendem de 1800 a 7800; piscam a partir de 8400
+            cores: ['#00ff00', '#00ff00', '#00ff00', '#ffff00', '#ffff00', '#ffff00', '#ff0000', '#ff0000', '#ff0000', '#ff0000', '#ffff00', '#ffff00', '#ffff00', '#00ff00', '#00ff00', '#00ff00'] },
+};
+const Y = i => G.linha0 + i * (G.alt + G.vao), ALT = n => n * G.alt + (n - 1) * G.vao;
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('p');
+const el = (pai, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; pai.appendChild(e); return e; };
+// retângulo com só alguns cantos arredondados (cantos: [sup.esq, sup.dir, inf.dir, inf.esq])
+const ret = (pai, x, y, w, h, cls, c = [1, 1, 1, 1]) => { const [a, b, d, e] = c.map(k => k * G.r);
+  return el(pai, 'path', { class: cls, d: `M${x + a},${y}H${x + w - b}Q${x + w},${y} ${x + w},${y + b}V${y + h - d}Q${x + w},${y + h} ${x + w - d},${y + h}H${x + e}Q${x},${y + h} ${x},${y + h - e}V${y + a}Q${x},${y} ${x + a},${y}Z` }); };
+// camadas: preenchimentos em gFundo, textos em gTexto e as molduras (só o traço) por cima de tudo em gBorda,
+// assim nenhum rótulo cobre a borda
+const gFundo = el(svg, 'g'), gTexto = el(svg, 'g'), gBorda = el(svg, 'g');
+const caixa = (x, y, w, h, cls = '', c) => { ret(gFundo, x, y, w, h, 'interior', c); ret(gBorda, x, y, w, h, 'moldura ' + cls, c); };
+const texto = (at, t) => el(gTexto, 'text', at, t);
+// célula de leitura: rótulo à esquerda, valor alinhado à direita, uma moldura só em volta das duas
+const CAIXAS = {};   // área do valor de cada leitura (para os widgets da Ghost)
+const leitura = (x, y, w, rotulo, id, cls = '', rw = G.rot) => {
+  CAIXAS[id] = [x + rw, y, w - rw, G.alt, 21];
+  caixa(x, y, w, G.alt, cls); ret(gFundo, x, y, rw, G.alt, 'rotulo', [1, 0, 0, 1]);
+  texto({ x: x + rw / 2, y: y + G.alt / 2, class: 'tRot' }, rotulo);
+  return texto({ id, x: x + w - G.folga, y: y + G.alt / 2, class: 'tVal' });
+};
+// pedaço de bloco: cabeçalho em cima e valor centrado embaixo (a moldura é a do bloco inteiro)
+const meioBloco = (x, y, w, hCab, hVal, rotulo, id, tam, cantos) => {
+  ret(gFundo, x, y, w, hCab, 'rotulo', cantos);
+  texto({ x: x + w / 2, y: y + hCab / 2, class: 'tRot' }, rotulo);
+  return texto({ id, x: x + w / 2, y: y + hCab + hVal / 2, class: 'tVal tMeio', 'font-size': tam });
+};
+
+ret(gFundo, 0, 0, G.W, G.H, 'fundo');
+el(gFundo, 'line', { x1: 34, x2: 766, y1: 36, y2: 36, class: 'div' });
+const ledsTopo = G.shift.cores.map((_, i) => el(gFundo, 'circle', { cx: G.W / 2 + (i - (G.shift.n - 1) / 2) * G.shift.passo, cy: G.shift.y, r: G.shift.r, class: 'led' }));
+
+// ---- esquerda: RACE e farol em cima; DIM, ATH, MUL empilhados; as quatro leituras ao lado ----
+const V = {};
+texto({ x: G.modos[0] + 2, y: Y(0) + G.alt / 2, class: 'corrida' }, 'RACE');
+// farol: um símbolo só no lugar, que troca entre baixo (verde, traços inclinados para baixo) e alto (azul, traços retos);
+// desligado fica o do baixo apagado. O alto tem uma tampa preta por trás que cobre o baixo
+const farol = el(gTexto, 'g', { transform: `translate(${G.modos[0] + 76},${Y(0) + 8})` });
+const farolBaixo = el(farol, 'g', { class: 'icone', id: 'farolBaixo' }), farolAlto = el(farol, 'g', { class: 'icone', id: 'farolAlto' });
+el(farolAlto, 'rect', { x: -3, y: -2, width: 33, height: 28, class: 'tampa' });
+for (const [g, id] of [[farolBaixo, 'baixo'], [farolAlto, 'alto']]) el(g, 'path', { class: 'ch', d: LUZES[id].d, transform: 'translate(14,10) scale(.185)' });
+[['DIM', 'dim', ''], ['ATH', 'ath', 'laranja'], ['MUL', 'mul', '']].forEach(([r, k, c], i) => V[k] = leitura(G.modos[0], Y(i + 1), G.modos[1], r, k, c, 46));
+[['Oil temp', 'oilTemp'], ['Oil press', 'oilPress'], ['Water temp', 'waterTemp'], ['Water press', 'waterPress']]
+  .forEach(([r, k], i) => V[k] = leitura(G.leit[0], Y(i + 1), G.leit[1], r, k));
+
+// ---- meio: velocidade, marcha, pressão dos pneus ----
+const [xm, wm] = G.meio;
+caixa(xm, Y(0), wm, G.alt);
+V.speed = texto({ x: xm + wm / 2, y: Y(0) + G.alt / 2, class: 'tVal tMeio', 'font-size': 30 });
+caixa(xm, Y(1), wm, ALT(3));
+CAIXAS.speed = [xm, Y(0), wm, G.alt, 30]; CAIXAS.gear = [xm, Y(1), wm, ALT(3), 132];
+V.gear = texto({ x: xm + wm / 2, y: Y(1) + ALT(3) / 2 + 4, class: 'marcha' });
+const hT = ALT(2), cab = 22, hq = (hT - cab) / 2;
+caixa(xm, Y(4), wm, hT, 'laranja'); ret(gFundo, xm, Y(4), wm, cab, 'rotulo laranja', [1, 1, 0, 0]);
+texto({ x: xm + wm / 2, y: Y(4) + cab / 2, class: 'tRot' }, 'TYRE PRESS');
+[['fl', 0, 0], ['fr', 1, 0], ['rl', 0, 1], ['rr', 1, 1]].forEach(([k, c, l]) =>
+  V['tp_' + k] = texto({ x: xm + wm / 4 + c * wm / 2, y: Y(4) + cab + hq * (l + .5), class: 'tVal tMeio', 'font-size': 21 }));
+
+// ---- direita: volta e modo, tempos, brake bias; luzes de alerta numa coluna na ponta ----
+const [xd, wd] = G.dir, xModo = G.icones[0] + G.icones[1] - G.modo;
+V.lap = leitura(xd, Y(0), xModo - G.vao - xd, 'Lap', 'lap', '', 60);
+caixa(xModo, Y(0), G.modo, G.alt, 'ciano');
+V.mode = texto({ x: xModo + G.modo / 2, y: Y(0) + G.alt / 2, class: 'tVal tMeio', 'font-size': 18, 'letter-spacing': 1 });
+const hTot = ALT(3), hc = 22, hv1 = 46, hv2 = hTot - 2 * hc - hv1, yb = Y(1) + hc + hv1;
+caixa(xd, Y(1), wd, hTot);
+V.laptime = meioBloco(xd, Y(1), wd, hc, hv1, 'Laptime', 'laptime', 32, [1, 1, 0, 0]);
+V.timediff = meioBloco(xd, yb, wd / 2, hc, hv2, 'Time Diff', 'timediff', 21, [0, 0, 0, 0]);
+V.pred = meioBloco(xd + wd / 2, yb, wd / 2, hc, hv2, 'Pred. Time', 'pred', 21, [0, 0, 0, 0]);
+el(gBorda, 'line', { x1: xd, x2: xd + wd, y1: yb, y2: yb, class: 'moldura' });
+el(gBorda, 'line', { x1: xd + wd / 2, x2: xd + wd / 2, y1: yb, y2: Y(1) + hTot, class: 'moldura' });
+V.bias = leitura(xd, Y(4), wd, 'Brake Bias', 'bias', '', 110);
+// símbolos da imagem e da tabela dele (luzes_cs2.js), como na referência: injeção, câmbio (engrenagem), alerta e pneu
+const simbolo = (pai, id, x, y, alt, larg) => { const L = LUZES[id]; el(pai, 'path', { class: 'ch', d: L.d, transform: `translate(${x},${y}) scale(${Math.min(alt / L.tam[1], larg / L.tam[0])})` }); };
+const alertas = ['motor', 'cambio', 'alerta', 'pneu'].map((id, i) => { const g = el(gTexto, 'g', { class: 'icone' }); simbolo(g, id, G.icones[0] + G.icones[1] / 2, Y(i + 1) + G.alt / 2, 22, 27); return g; });
+
+// ---- estado e simulação (a mesma do arquivo original) ----
+const INICIAL = { running: false, throttle: 100, speed: 247, gear: 6, lap: 0, mode: 'DRY', laptimeMs: 4500, timeDiff: -0.081,
+  oilTemp: 77.3, oilPress: 5.8, waterTemp: 79.3, waterPress: 1.8, tyre: { fl: 21.56, fr: 21.38, rl: 21.58, rr: 21.53 },
+  dim: 4, ath: 0, mul: 0, bias: 4, pred: 84850, alertas: false, farol: 0 };
+let E = structuredClone(INICIAL);
+const tempo = ms => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(Math.floor(ms % 1000)).padStart(3, '0')}`;
+function desenha() {
+  const rpm = E.rpm ?? Math.min(8600, Math.max(1000, Math.round(E.speed / Math.max(1, E.gear) * 185 + (E.running ? E.throttle / 100 * 1400 : 0))));
+  // luzes de troca: acendem em pares das duas pontas para o meio até G.shift.cheio; no limite (G.shift.limite) piscam todas juntas
+  const pares = Math.min(8, Math.max(0, Math.round((rpm - G.shift.de) / (G.shift.cheio - G.shift.de) * 8)));
+  const corte = rpm >= G.shift.limite, pisca = corte && Math.floor(Date.now() / G.shift.pisca) % 2 === 1;
+  const acende = (c, on, cor) => { c.style.fill = on ? cor : ''; c.style.stroke = on ? 'none' : ''; c.style.filter = on ? `drop-shadow(0 0 4px ${cor})` : ''; };
+  ledsTopo.forEach((c, i) => acende(c, (corte || Math.min(i, G.shift.n - 1 - i) < pares) && !pisca, G.shift.cores[i]));
+  const t = { speed: Math.round(E.speed), gear: E.gear, lap: E.lap, mode: E.mode, laptime: tempo(E.laptimeMs), timediff: (E.timeDiff >= 0 ? '+' : '') + E.timeDiff.toFixed(3),
+    pred: tempo(E.pred), oilTemp: E.oilTemp.toFixed(1), oilPress: E.oilPress.toFixed(1), waterTemp: E.waterTemp.toFixed(1), waterPress: E.waterPress.toFixed(1),
+    tp_fl: E.tyre.fl.toFixed(2), tp_fr: E.tyre.fr.toFixed(2), tp_rl: E.tyre.rl.toFixed(2), tp_rr: E.tyre.rr.toFixed(2), dim: E.dim, ath: E.ath, mul: E.mul, bias: E.bias };
+  for (const k in t) V[k].textContent = t[k];
+  for (const a of alertas) a.classList.toggle('on', E.alertas);
+  farolBaixo.style.display = E.farol === 2 ? 'none' : ''; farolAlto.style.display = E.farol === 2 ? '' : 'none';
+  farolBaixo.classList.toggle('on', E.farol === 1); farolAlto.classList.toggle('on', E.farol === 2);
+  $('farolB').textContent = 'Farol: ' + ['desligado', 'baixo', 'alto'][E.farol];
+  $('corre').setAttribute('aria-pressed', E.running); $('corre').textContent = E.running ? '⏸ Volta' : '▶ Volta';
+  $('marchaO').textContent = E.gear; $('modo').textContent = 'Modo: ' + E.mode; $('acelO').textContent = E.throttle + '%'; $('acel').value = E.throttle;
+  $('alertas').setAttribute('aria-pressed', E.alertas);
+}
+const $ = id => document.getElementById(id);
+$('corre').onclick = () => { E.running = !E.running; desenha(); };
+$('acel').oninput = e => { E.throttle = +e.target.value; desenha(); };
+$('mMenos').onclick = () => { E.gear = Math.max(1, E.gear - 1); desenha(); };
+$('mMais').onclick = () => { E.gear = Math.min(6, E.gear + 1); desenha(); };
+$('modo').onclick = () => { E.mode = E.mode === 'DRY' ? 'WET' : 'DRY'; desenha(); };
+$('farolB').onclick = () => { E.farol = (E.farol + 1) % 3; desenha(); };
+$('alertas').onclick = () => { E.alertas = !E.alertas; desenha(); };
+$('zera').onclick = () => { E = structuredClone(INICIAL); desenha(); };
+const GHOST = new URLSearchParams(location.search).get('ghost');
+if (!GHOST) setInterval(() => {
+  const now = Date.now();
+  if (E.running) {
+    E.laptimeMs += 50;
+    if (E.laptimeMs >= 90000) { E.lap += 1; E.laptimeMs = 0; }
+    E.timeDiff = Math.max(-2.5, Math.min(2.5, E.timeDiff + Math.sin(now / 700) * .015));
+    const topo = Math.min(285, Math.max(45, E.gear * 44)), alvo = Math.max(15, Math.min(280, E.throttle / 100 * topo + Math.sin(now / 500) * 6));
+    E.speed += (alvo - E.speed) * .12;
+    const carga = E.speed / 260;
+    E.oilTemp += (76 + carga * 24 - E.oilTemp) * .04; E.waterTemp += (78 + carga * 16 - E.waterTemp) * .04;
+    E.oilPress += (4.4 + carga * 2.1 - E.oilPress) * .08; E.waterPress += (1.6 + carga * .5 - E.waterPress) * .06;
+  }
+  desenha();
+}, 50);
+const q = new URLSearchParams(location.search); if (q.get('alertas') === '1') E.alertas = true; if (q.has('farol')) E.farol = +q.get('farol'); if (q.has('rpm')) E.rpm = +q.get('rpm');   // ?rpm= só para conferir as luzes
+desenha();
+
+// ---- Ghost: ?ghost=fundo | par&k=1..8 | leds&on=1|0 | icone&n=baixo|alto|motor | caixas ----
+// tela 1280x480: o painel (800x320) em escala 1,5, centrado na largura
+if (GHOST) {
+  document.body.classList.add('ghost'); svg.setAttribute('viewBox', '-26.667 0 853.333 320');
+  const so = els => { svg.style.visibility = 'hidden'; for (const e of els) e.style.visibility = 'visible'; };
+  for (const k in V) V[k].textContent = '';
+  for (const a of [...alertas, farolBaixo, farolAlto]) a.classList.remove('on'); farolBaixo.style.display = ''; farolAlto.style.display = 'none';
+  const liga = (c, cor) => { c.style.fill = cor; c.style.stroke = 'none'; c.style.filter = `drop-shadow(0 0 4px ${cor})`; };
+  const apaga = c => { c.style.fill = c.style.stroke = c.style.filter = ''; };
+  ledsTopo.forEach(apaga);
+  const k = +q.get('k'), on = q.get('on') === '1';
+  if (GHOST === 'par') { const par = [ledsTopo[k - 1], ledsTopo[G.shift.n - k]]; par.forEach(c => liga(c, G.shift.cores[ledsTopo.indexOf(c)])); so(par); }
+  if (GHOST === 'leds') { ledsTopo.forEach((c, i) => on ? liga(c, G.shift.cores[i]) : apaga(c)); so(ledsTopo); }
+  if (GHOST === 'icone') { const ic = { baixo: farolBaixo, alto: farolAlto, motor: alertas[0] }[q.get('n')]; ic.style.display = ''; ic.classList.add('on'); so([ic]); }
+  if (GHOST === 'caixas') { const t = v => +(v * 1.5).toFixed(2), m = {}; for (const id in CAIXAS) { const [x, y, w, h, f] = CAIXAS[id]; m[id] = [t(x + 26.667), t(y), t(w), t(h), t(f)]; }
+    const pre = document.createElement('pre'); pre.id = 'caixas'; pre.textContent = JSON.stringify(m); document.body.append(pre); }
+}
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Nissan Silvia S15/som-r.js"></script>
+<script src="../../dirigir.js" data-carro="copa"></script>
+</body>
+</html>

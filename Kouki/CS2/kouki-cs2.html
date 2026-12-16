@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki CS2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wght@1,700&display=block">
+<style>
+  html,body{margin:0;height:100%}
+  body{display:flex;flex-direction:column;background:#0e0f12;color:#dde;font:13px system-ui,sans-serif}
+  #tela{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px}
+  svg#p{width:100%;max-width:1280px;height:auto;max-height:100%;display:block}
+  #ctl{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;align-items:center;padding:10px 16px;background:#15181b}
+  #ctl label,#ctl .grupo{display:flex;align-items:center;gap:6px}
+  button{font:inherit;padding:5px 10px;border-radius:6px;border:1px solid #556;background:#262b31;color:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#eba03b;border-color:#eba03b;color:#111}
+  body.ghost{background:transparent}body.ghost #ctl{display:none}body.ghost #tela{padding:0}body.ghost svg#p{max-width:none;width:1280px;height:480px}
+
+  /* cores medidas na referência dele (cs2 referencia.png): âmbar aceso, vermelho, segmento apagado, fundo e grade */
+  svg#p{--ambar:#eba03b;--verm:#dd5134;--off:#45423f}
+  path{fill-rule:evenodd}
+  .fixo{fill:var(--ambar)}.fixo.v{fill:var(--verm)}
+  .brilho{filter:drop-shadow(0 0 1.6px rgba(235,150,50,.7))}
+  .seg{fill:var(--off)}.seg.on{fill:var(--ambar);filter:drop-shadow(0 0 1.6px rgba(235,150,50,.7))}.seg.v.on{fill:var(--verm);filter:drop-shadow(0 0 1.6px rgba(221,81,52,.7))}
+  text{font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-style:italic;dominant-baseline:central;text-anchor:middle;fill:var(--ambar)}
+  .linha{fill:none;stroke:var(--ambar);stroke-width:2.4;stroke-linejoin:round}
+  .traco{fill:none;stroke:var(--ambar);stroke-linejoin:miter;stroke-linecap:square}.traco.v{stroke:var(--verm)}
+  text.tx{text-anchor:start;dominant-baseline:alphabetic}text.v{fill:var(--verm)}
+  /* luzes: os símbolos da imagem dele, todos na mesma escala; apagadas no tom do segmento apagado */
+  .ico{fill:var(--off);stroke:var(--off)}.ico .ch{stroke:none;fill-rule:evenodd}
+  .ico.on.ambar{fill:var(--ambar);stroke:var(--ambar);filter:drop-shadow(0 0 2px rgba(235,150,50,.8))}
+  .ico.on.vermelha{fill:var(--verm);stroke:var(--verm);filter:drop-shadow(0 0 2px rgba(221,81,52,.8))}
+  .ico.on.verde{fill:#3ee05a;stroke:#3ee05a;filter:drop-shadow(0 0 2px rgba(62,224,90,.8))}
+  body.so #p *{visibility:hidden}body.so #p .mostra,body.so #p .mostra *{visibility:visible}body.mascara #p *{filter:none!important}
+  .ico.on.azul{fill:#3f8cff;stroke:#3f8cff;filter:drop-shadow(0 0 2px rgba(63,140,255,.8))}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki CS2"></svg></div>
+<div id="ctl">
+  <button id="auto" aria-pressed="false">▶ Rodar</button>
+  <label>RPM <input id="rpm" type="range" min="0" max="9000" step="50" value="0"></label>
+  <span class="grupo">Marcha <button id="mMenos">−</button><output id="marchaO">N</output><button id="mMais">+</button></span>
+  <span class="grupo">Luzes: <button data-luz="esq">◀</button><button data-luz="dir">▶</button><button data-luz="baixo">Farol baixo</button><button data-luz="alto">Farol alto</button><button data-luz="neblina">Neblina</button><button data-luz="desemb">Desembaçador</button><button data-luz="freio">Freio de mão</button><button data-luz="avisos">Avisos</button></span>
+  <label>Água <input id="agua" type="range" min="0" max="8" value="4"></label>
+  <label>Óleo <input id="oleoT" type="range" min="0" max="8" value="4"></label>
+  <label>Comb. <input id="comb" type="range" min="0" max="10" value="7"></label>
+  <button id="zera">Reset</button>
+</div>
+<script src="../comum/luzes_cs2.js"></script>
+<script>
+// Kouki CS2: o desenho da referência dele (referencias/cs2 referencia.png), sem a borda de fora, construído por geometria.
+// Só as medidas de base saíram da referência (px dela, 660x660); o resto sai das fórmulas: bordas da faixa = cúbica de Bézier
+// + reta, contorno paralelo a distância fixa, listras divididas por comprimento de arco, um único desenho de 7 segmentos,
+// uma única inclinação (10,7°) para algarismos, caixas, colunas, combustível e grade, uma única espessura de linha.
+const NS = 'http://www.w3.org/2000/svg', svg = document.getElementById('p'), f = n => +n.toFixed(2);
+const el = (pai, tag, at = {}, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) if (at[k] != null) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; pai.appendChild(e); return e; };
+const K = 1.62, OX = 27, OY = 175.8;   // referência -> tela: o conteúdo dela (x 30 a 630, y 182 a 466) na altura toda
+const ANG = 10.7, INC = Math.tan(ANG * Math.PI / 180), LW = 3;   // inclinação do painel e espessura de todas as linhas (medidas)
+const poli = pts => 'M' + pts.map(p => f(p[0]) + ',' + f(p[1])).join('L');
+const inclinado = (pai, x, y, cls) => el(pai, 'g', { transform: `translate(${x},${y}) skewX(${-ANG})`, class: cls });
+svg.innerHTML = `<defs><pattern id="grade" width="25.5" height="25.5" patternUnits="userSpaceOnUse" patternTransform="translate(${-OX * K},${-OY * K}) scale(${K}) skewX(${-ANG})">
+  <path d="M25.5 0H0V25.5" fill="none" stroke="rgba(170,74,40,.42)" stroke-width="1.3"/></pattern></defs>`;
+el(svg, 'rect', { width: 1280, height: 480, fill: '#504a46' });
+el(svg, 'rect', { width: 1280, height: 480, fill: 'url(#grade)' });
+const lcd = el(svg, 'g', { transform: `scale(${K}) translate(${-OX},${-OY})` });
+const fix = el(lcd, 'g', { class: 'brilho' });
+const traco = (pai, d, verm) => el(pai, 'path', { d, class: 'traco' + (verm ? ' v' : ''), 'stroke-width': LW });
+// textos: a tinta (não a caixa da fonte) com a altura pedida, centrada no ponto (ou terminando nele, fim = true)
+const cv = document.createElement('canvas').getContext('2d'), TEXTOS = [];
+const texto = (t, x, y, h, verm, fim, w) => TEXTOS.push({ t, x, y, h, verm, fim, w });   // w: largura total (espaça as letras)
+document.fonts.load("italic 700 20px 'Barlow Semi Condensed'").then(() => { for (const T of TEXTOS) {
+  cv.font = "italic 700 100px 'Barlow Semi Condensed'"; const m = cv.measureText(T.t), s = T.h / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+  const x = T.w ? T.x - (T.fim ? T.w : T.w / 2) : T.fim ? T.x - m.actualBoundingBoxRight * s : T.x - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 * s;
+  el(fix, 'text', { class: 'tx' + (T.verm ? ' v' : ''), 'font-size': f(100 * s), x: f(x), textLength: T.w, lengthAdjust: T.w && 'spacing', y: f(T.y + T.h / 2 - m.actualBoundingBoxDescent * s) }, T.t);
+} });
+
+// ---- conta-giros ----
+// borda: cúbica da base (horizontal, y 449,2) até onde deita, depois reta até a ponta; a ponta tem a inclinação do painel
+function borda(c0, c1, c2, c3, xFim) {
+  const pts = [];
+  for (let i = 0; i <= 240; i++) { const u = i / 240, v = 1 - u, b = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+    pts.push([0, 1].map(k => b[0] * c0[k] + b[1] * c1[k] + b[2] * c2[k] + b[3] * c3[k])); }
+  for (let x = c3[0] + 2; x < xFim; x += 2) pts.push([x, c3[1]]);
+  pts.push([xFim, c3[1]]);
+  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, s, L: s.at(-1) };
+}
+const indice = (B, s) => { let i = 1; while (i < B.s.length - 1 && B.s[i] < s) i++; return i; };   // o trecho [i-1, i] que contém s
+const ponto = (B, s) => { const i = indice(B, s), k = (s - B.s[i - 1]) / (B.s[i] - B.s[i - 1]); return [0, 1].map(j => B.pts[i - 1][j] + k * (B.pts[i][j] - B.pts[i - 1][j])); };
+const BASE = 449.2, TOPO = 243, FUNDO = 289.8, FIM = 620.1, G = 6.1, N = 36, VAO = 3.4;   // medidas da referência
+const FORA = borda([45.8, BASE], [103.8, 327], [257.9, TOPO], [400, TOPO], FIM);
+const DENTRO = borda([156.2, BASE], [200.4, 375.1], [275.7, FUNDO], [390, FUNDO], FIM - (FUNDO - TOPO) * INC);
+// divisória k: do ponto k/N da borda de fora ao ponto k/N da de dentro (por comprimento); cada listra fica entre duas divisórias,
+// afastada VAO/2 de cada uma (a 1ª encosta na base, a última na ponta)
+const divisoria = k => [ponto(FORA, k / N * FORA.L), ponto(DENTRO, k / N * DENTRO.L)];
+function corte(B, k, lado) {   // o comprimento, na borda B, onde a distância à divisória k vale VAO/2 (para o lado da listra seguinte se lado = 1)
+  const [a, b] = divisoria(k), dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy), dist = p => (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / n;
+  const s0 = k / N * B.L, passo = B.L / N / 40, sinal = Math.sign(dist(ponto(B, s0 + lado * passo * 20))) || 1;
+  let s = s0; while (sinal * dist(ponto(B, s + lado * passo)) < VAO / 2) s += lado * passo;
+  const d0 = sinal * dist(ponto(B, s)), d1 = sinal * dist(ponto(B, s + lado * passo));
+  return s + lado * passo * (VAO / 2 - d0) / (d1 - d0);
+}
+const arco = (B, s0, s1) => { const r = [ponto(B, s0)]; for (let i = indice(B, s0); i < B.s.length && B.s[i] < s1; i++) r.push(B.pts[i]); r.push(ponto(B, s1)); return r; };
+const listras = [];
+for (let k = 0; k < N; k++) {
+  const f0 = k ? corte(FORA, k, 1) : 0, f1 = k < N - 1 ? corte(FORA, k + 1, -1) : FORA.L, d0 = k ? corte(DENTRO, k, 1) : 0, d1 = k < N - 1 ? corte(DENTRO, k + 1, -1) : DENTRO.L;
+  listras.push(el(lcd, 'path', { d: poli([...arco(FORA, f0, f1), ...arco(DENTRO, d0, d1).reverse()]) + 'Z', class: 'seg' + (k >= 8 / 9 * N ? ' v' : '') }));
+}
+const acesas = r => Math.min(9000, Math.max(0, r)) / 9000 * N;   // 4 listras por mil
+// contorno: a faixa (fora, ponta, dentro, base) deslocada G para fora, com quina viva nos 4 cantos
+const anel = [...FORA.pts, ...DENTRO.pts.slice().reverse()], nA = anel.length;
+const contorno = anel.map((p, i) => {
+  const a = anel[(i - 1 + nA) % nA], b = anel[(i + 1) % nA], l1 = Math.hypot(p[0] - a[0], p[1] - a[1]), l2 = Math.hypot(b[0] - p[0], b[1] - p[1]);
+  const n1 = [(p[1] - a[1]) / l1, -(p[0] - a[0]) / l1], n2 = [(b[1] - p[1]) / l2, -(b[0] - p[0]) / l2], k = G / (1 + n1[0] * n2[0] + n1[1] * n2[1]);
+  return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
+});
+traco(fix, poli(contorno) + 'Z');
+// números: o traço sai do contorno na direção da normal, no milhar exato (k/9 da borda de fora); 8 e 9 vermelhos
+const iFora = s => indice(FORA, s);
+// vermelho do 8 ao 9: o contorno de cima a partir do 8, a ponta e o de baixo de volta até o 8 (o anel tem a borda de dentro ao contrário)
+traco(fix, poli(contorno.slice(iFora(8 / 9 * FORA.L) - 1, FORA.pts.length + DENTRO.pts.length - indice(DENTRO, 8 / 9 * DENTRO.L) + 1)), true);
+for (let n = 1; n <= 9; n++) {
+  const s = n / 9 * FORA.L, p = ponto(FORA, s), q = ponto(FORA, Math.max(0, s - 1)), r = ponto(FORA, Math.min(FORA.L, s + 1));
+  const tl = Math.hypot(r[0] - q[0], r[1] - q[1]), nx = (r[1] - q[1]) / tl, ny = -(r[0] - q[0]) / tl, em = d => [p[0] + nx * d, p[1] + ny * d];
+  traco(fix, poli([em(G), em(G + 7)]), n >= 8);
+  texto(String(n), ...em(G + 21), 20, n >= 8);
+}
+texto('×1000 RPM', 618, 309, 12, false, true, 99);
+
+// ---- algarismos: um desenho só de 7 segmentos (medido no "2" e no "3" dele), reto, depois inclinado ----
+// o retângulo de fora e as barras (vertical 16, horizontal 14) dão as peças; os encontros são em diagonal; cada peça encolhe meio vão
+const AW = 63.5, AH = 101.8, TV = 16, TH = 14, VS = 3;
+function encolhe(P, d) {   // polígono convexo deslocado d para dentro (quinas em esquadro)
+  const area = P.reduce((a, p, i) => a + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0), sg = Math.sign(area);
+  const linhas = P.map((p, i) => { const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-sg * (q[1] - p[1]) / l, sg * (q[0] - p[0]) / l];
+    return [[p[0] + n[0] * d, p[1] + n[1] * d], [q[0] - p[0], q[1] - p[1]]]; });
+  return linhas.map((L1, i) => { const [p, u] = linhas[(i - 1 + linhas.length) % linhas.length], [q, v] = L1, den = u[0] * v[1] - u[1] * v[0];
+    const t = ((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / den; return [p[0] + u[0] * t, p[1] + u[1] * t]; });
+}
+const SEG = (() => { const X = AW / 2, Y = AH / 2, TL = [-X, -Y], TR = [X, -Y], BR = [X, Y], BL = [-X, Y], iTL = [-X + TV, -Y + TH], iTR = [X - TV, -Y + TH],
+  iBR = [X - TV, Y - TH], iBL = [-X + TV, Y - TH], mL = [-X, 0], mR = [X, 0], gTL = [-X + TV, -TH / 2], gTR = [X - TV, -TH / 2], gBR = [X - TV, TH / 2], gBL = [-X + TV, TH / 2];
+  const P = { a: [TL, TR, iTR, iTL], b: [TR, mR, gTR, iTR], c: [mR, BR, iBR, gBR], d: [BR, BL, iBL, iBR], e: [BL, mL, gBL, iBL], f: [mL, TL, iTL, gTL], g: [mL, gTL, gTR, mR, gBR, gBL] };
+  for (const k in P) P[k] = poli(encolhe(P[k], VS / 2)) + 'Z'; return P; })();
+const MAPA = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', N: 'abcef', R: 'aefg', ' ': '' };
+function algarismo(pai, x, y, esc = 1) {
+  const g = el(inclinado(pai, x, y, 'dig'), 'g', { transform: `scale(${esc})` }), s = {};
+  for (const k in SEG) s[k] = el(g, 'path', { d: SEG[k], class: 'seg' });
+  return ch => { const on = MAPA[ch] ?? ''; for (const k in s) s[k].classList.toggle('on', on.includes(k)); };
+}
+// velocidade: 3 casas no passo medido (74,6), centro do bloco em (398,3; 390,5); colchetes e KM/H no mesmo eixo inclinado
+const VX = 398.3, VY = 390.5, PASSO = 74.6, eixo = (x0, y0, y) => x0 - (y - y0) * INC;
+const poeVel = [-1, 0, 1].map(i => algarismo(lcd, VX + i * PASSO, VY));
+{ const g = inclinado(fix, VX, VY), CA = 327.9 - VY, CB = 452.5 - VY, MW = 79.5;
+  traco(g, `M${-MW},${CA + 6.5}V${CA}H${MW}V${CA + 6.5}M${-MW},${CB - 6.5}V${CB}H-28M28,${CB}H${MW}V${CB - 6.5}`);
+  texto('KM/H', eixo(VX, VY, 454.5), 454.5, 14); }
+// marcha: o mesmo algarismo (escala 0,66, medida no "5" dele) numa caixa inclinada de cantos redondos, GEAR embaixo no mesmo eixo
+const MX = 91.05, MY = 224.75, poeMarcha = algarismo(lcd, MX, MY, .66);
+{ const g = inclinado(fix, MX, MY), x0 = -39.3, x1 = 39.3, y0 = -42.75, y1 = 60.25, r = [12, 4, 9, 4];
+  traco(g, `M${x0 + r[0]},${y0}H${x1 - r[1]}A${r[1]},${r[1]} 0 0 1 ${x1},${y0 + r[1]}V${y1 - r[2]}A${r[2]},${r[2]} 0 0 1 ${x1 - r[2]},${y1}H${x0 + r[3]}A${r[3]},${r[3]} 0 0 1 ${x0},${y1 - r[3]}V${y0 + r[0]}A${r[0]},${r[0]} 0 0 1 ${x0 + r[0]},${y0}Z`);
+  texto('GEAR', eixo(MX, MY, 271.5), 271.5, 13); }
+
+// ---- água e óleo: moldura inclinada (aberta no meio em cima e embaixo), 2 colunas de 8 blocos (o de cima vermelho), H e C, símbolos ----
+const GX0 = 556, GY0 = 444, GM = 12, GT = 327.5 - GY0, GB = 453 - GY0, GV = 1.6;   // eixo da moldura em (556; 444), linhas a 12 do eixo
+{ const g = inclinado(fix, GX0, GY0);
+  traco(g, `M${-GV},${GT}H${-GM}V${GB}H${-GV}M${GV},${GT}H${GM}V${GB}H${GV}`); }
+const gb = inclinado(lcd, GX0, GY0), [bAgua, bOleo] = [-1, 1].map(lado => Array.from({ length: 8 }, (_, r) =>
+  el(gb, 'rect', { x: lado * 4.5 - 3, y: -.5 - 6 - r * 15.1, width: 6, height: 12, class: 'seg' + (r === 7 ? ' v' : '') })));
+for (const [t, y, verm] of [['H', 336.5, true], ['C', 444.5, false]]) for (const lado of [-1, 1]) texto(t, eixo(GX0, GY0, y) + lado * (GM + 10), y, 12, verm);
+for (const [id, lado, w, h] of [['agua', -1, 16, 11], ['oleo', 1, 17, 15]]) {
+  const L = LUZES[id], k = Math.min(w / L.tam[0], h / L.tam[1]);
+  el(fix, 'path', { d: L.d, class: 'fixo', transform: `translate(${f(eixo(GX0, GY0, 387.5) + lado * (GM + 14.5))},387.5) scale(${f(k)})` });
+}
+
+// ---- luzes: só as que têm canal (ou condição) na Ghost, 4 x 3 à direita, todas na mesma escala, uma fileira por cor:
+// setas e faróis; avisos âmbar (neblina, desembaçador, injeção, reserva); avisos vermelhos (bateria, óleo, temperatura, freio de mão) ----
+const ESC = .285, GX = [1022, 1094, 1166, 1238], GY = [84, 174, 264];
+// setas e faróis não estão na imagem dele: vêm da tabela dele (farois_da_tabela.py). Baixo: verde, vazado; alto: azul, cheio
+const ESPIAS = {};
+[['esq'], ['baixo'], ['alto'], ['dir'], ['neblina'], ['desemb'], ['motor'], ['comb'], ['bat'], ['oleo'], ['agua'], ['freio']].forEach(([id], i) => {
+  const x = GX[i % 4], y = GY[Math.floor(i / 4)], L = LUZES[id];
+  const g = el(svg, 'g', { class: 'ico ' + L.cor, transform: `translate(${x},${y}) scale(${ESC})` });
+  el(g, 'path', { d: L.d, class: 'ch' });
+  ESPIAS[id] = g;
+});
+
+// ---- combustível: 10 blocos inclinados como os da referência, com o colchete fino dela, E e F ----
+const fac = el(svg, 'g', { class: 'brilho' });
+el(fac, 'path', { class: 'linha', d: 'M1006,384V376H1252V384M1000,436V444H1102M1158,444H1246V436' });
+el(fac, 'text', { x: 1130, y: 446, 'font-size': 19, 'letter-spacing': 1 }, 'FUEL');
+el(fac, 'text', { x: 990, y: 410, 'font-size': 24 }, 'E'); el(fac, 'text', { x: 1264, y: 410, 'font-size': 24 }, 'F');
+const bComb = Array.from({ length: 10 }, (_, b) => el(svg, 'path', { d: `M${1012 + b * 23},${430}l${f(38 * INC)},-38h14l${f(-38 * INC)},38Z`, class: 'seg' + (b === 0 ? ' v' : '') }));
+
+// ---- estado e simulação ----
+const MARCHAS = ['R', 'N', 1, 2, 3, 4, 5, 6];
+const INICIAL = { auto: false, rpm: 0, vel: 0, marcha: 'N', agua: 4, oleoT: 4, comb: 7, luzes: { esq: false, dir: false, baixo: false, alto: false, neblina: false, desemb: false, freio: false, avisos: false } };
+let E = structuredClone(INICIAL);
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), GHOST = q.get('ghost');
+if (GHOST) document.body.classList.add('ghost');
+function desenha() {
+  const n = acesas(E.rpm);
+  listras.forEach((b, i) => { b.classList.toggle('on', i < Math.ceil(n - 1e-6)); b.style.opacity = i === Math.ceil(n) - 1 && n % 1 ? f(.35 + .65 * (n % 1)) : ''; });
+  poeMarcha(String(E.marcha));
+  const v = String(Math.min(399, Math.max(0, Math.round(E.vel)))).padStart(3, ' ');
+  poeVel.forEach((p, i) => p(v[i]));
+  bAgua.forEach((b, i) => b.classList.toggle('on', i < E.agua)); bOleo.forEach((b, i) => b.classList.toggle('on', i < E.oleoT)); bComb.forEach((b, i) => b.classList.toggle('on', i < E.comb));
+  const L = E.luzes, pisca = q.has('parado') || Math.floor(Date.now() / 400) % 2 === 0, av = L.avisos;
+  const acesa = { esq: L.esq && pisca, dir: L.dir && pisca, baixo: L.baixo, alto: L.alto, neblina: L.neblina, desemb: L.desemb, freio: L.freio || av,
+    comb: E.comb <= 1 || av, agua: E.agua >= 8 || av, motor: L.motor || av, bat: L.bat || av, oleo: L.oleo || av };
+  for (const k in ESPIAS) ESPIAS[k].classList.toggle('on', !!acesa[k]);
+  $('marchaO').textContent = E.marcha; $('rpm').value = E.rpm; $('agua').value = E.agua; $('oleoT').value = E.oleoT; $('comb').value = E.comb;
+  $('auto').textContent = E.auto ? '⏸ Parar' : '▶ Rodar'; $('auto').setAttribute('aria-pressed', E.auto);
+  document.querySelectorAll('[data-luz]').forEach(b => b.setAttribute('aria-pressed', L[b.dataset.luz]));
+}
+$('auto').onclick = () => { E.auto = !E.auto; if (E.auto && typeof E.marcha !== 'number') E.marcha = 1; desenha(); };
+$('rpm').oninput = e => { E.rpm = +e.target.value; desenha(); };
+$('mMenos').onclick = () => { E.marcha = MARCHAS[Math.max(0, MARCHAS.indexOf(E.marcha) - 1)]; desenha(); };
+$('mMais').onclick = () => { E.marcha = MARCHAS[Math.min(MARCHAS.length - 1, MARCHAS.indexOf(E.marcha) + 1)]; desenha(); };
+for (const k of ['agua', 'oleoT', 'comb']) $(k).oninput = e => { E[k] = +e.target.value; desenha(); };
+$('zera').onclick = () => { E = structuredClone(INICIAL); desenha(); };
+document.querySelectorAll('[data-luz]').forEach(b => b.onclick = () => { E.luzes[b.dataset.luz] = !E.luzes[b.dataset.luz]; desenha(); });
+for (const k of ['rpm', 'vel', 'agua', 'oleoT', 'comb']) if (q.has(k)) E[k] = +q.get(k);
+if (q.has('marcha')) E.marcha = isNaN(+q.get('marcha')) ? q.get('marcha') : +q.get('marcha');
+if (q.get('luzes') === '1') E.luzes = { esq: true, dir: true, baixo: true, alto: true, neblina: true, desemb: true, freio: true, avisos: true };
+const REL = { R: -.01, N: 0, 1: .0095, 2: .0145, 3: .0195, 4: .024, 5: .0285, 6: .033 };   // km/h por rpm em cada marcha
+if (!GHOST && !q.has('parado')) setInterval(() => {
+  if (E.auto) { E.rpm += 140; if (E.rpm >= 8750) { const i = MARCHAS.indexOf(E.marcha); if (i < MARCHAS.length - 1) { E.marcha = MARCHAS[i + 1]; E.rpm = 5400; } else { E.marcha = 1; E.rpm = 2200; } } }
+  E.vel = Math.abs(REL[E.marcha] || 0) * E.rpm;
+  desenha();
+}, 50);
+desenha();
+
+// ---- Ghost (tela 1280x480), uma imagem por chamada, fundo transparente:
+// ?ghost=fundo (tudo apagado, sem os dígitos: na Ghost eles são um número na fonte de 7 segmentos dela)
+// | rpm&n=1..&k=listras por grupo (ou &de=i&ate=j) | pecas&n=<peças acesas> | luz&n=<espia>[&com=<peças>] | mascara&n=agua|aguaV|oleo|oleoV|oleoT|comb|combV|combT (as peças, sólidas) ----
+if (GHOST) {
+  const so = els => { document.body.classList.add('so'); els.forEach(e => e.classList.add('mostra', 'on')); }, n = q.get('n'), k = +(q.get('k') || 4);
+  const PECAS = { agua: bAgua.slice(0, 7), aguaV: bAgua.slice(7), oleo: bOleo.slice(0, 7), oleoV: bOleo.slice(7), oleoT: bOleo, comb: bComb.slice(1), combV: bComb.slice(0, 1), combT: bComb };
+  if (GHOST === 'fundo') { document.querySelectorAll('.dig').forEach(g => g.style.display = 'none'); Object.values(ESPIAS).forEach(g => g.classList.remove('on')); }
+  if (GHOST === 'rpm') so(q.has('de') ? listras.slice(+q.get('de'), +q.get('ate')) : listras.slice(k * (n - 1), k * n));
+  if (GHOST === 'pecas') so(PECAS[n]);
+  // a peça que acende junto com a luz fica por cima de uma barra acesa: 0,8 px a mais em volta para cobrir a borda dela
+  if (GHOST === 'luz') { so([ESPIAS[n]]); for (const p of PECAS[q.get('com')] || []) { so([p]); p.style.stroke = getComputedStyle(p).fill; p.style.strokeWidth = 1.6; } }
+  if (GHOST === 'mascara') { document.body.classList.add('mascara'); so(PECAS[n]); }
+}
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Nissan Silvia S15/som.js"></script>
+<script src="../../dirigir.js" data-carro="aspirado"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Autobahn Digital</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--marca:#f2f4f8;--verm:#ff3b30;--luz:#dbe6ff;--halo:rgba(70,125,255,.6);--trilho:#131b2e;--linha:#2b3650}
+  svg#p.lit{--trilho:#1a3478;--linha:#2f5cd0}   /* farol ligado: o azul em volta dos mostradores acende */
+  svg#p text{font-family:'Hind',sans-serif;font-weight:500;font-variant-numeric:tabular-nums}svg#p text.forte{font-weight:600}
+  svg#p text.nome{font-weight:400;fill:#a3abba}svg#p .ini{text-anchor:start}svg#p .fim{text-anchor:end}
+  .trilho{fill:var(--trilho);transition:fill .35s}.zona{fill:#5a1512}.aro{fill:none;stroke:var(--linha);transition:stroke .35s}.div{stroke:#1a2133}
+  svg.lit .trilho{filter:drop-shadow(0 0 5px rgba(60,110,255,.55))}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Autobahn Digital"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki Autobahn Digital: a tela do grupo VW (referencias/03 a 05). Dois mostradores redondos com o fio azul, giro e velocidade em número no miolo,
+// água e combustível na borda de baixo; no meio, as leituras do motor sobre a linha curva e a marcha. Sem ponteiro nem risco: a luz azul varre a escala e a borda dela marca o valor.
+const TC = [232, 240], VC = [1048, 240], R = 220, RI = 112, A = 120, FIO = 7, defs = svg.querySelector('defs');
+const t = (pai, x, y, k, txt, cls) => el(pai, 'text', { x: f(x), y: f(y), 'font-size': k, class: cls }, txt);
+const luz = el(svg, 'g'); marcas.before(luz);   // a luz passa por baixo dos números
+
+// os dois mostradores têm as mesmas oito divisões; a velocidade abre mais até 60, como no carro: 0 20 40 60 100 140 180 220 260
+const VEL = [0, 20, 40, 60, 100, 140, 180, 220, 260], casa = v => v <= 60 ? v / 20 : 3 + (v - 60) / 40;
+console.assert(VEL.every((v, i) => casa(v) === i), 'escala da velocidade');
+const GR = { rT: R - 12, L: [20, 13, 8], W: [4.5, 2.4, 1.5], folga: 8, fonte: 32, larg: .28, a0: -A, a1: A, min: 0, max: 8, passo: .25, medio: .5, maior: 1 };
+const ANG = {
+  rpm: escala(...TC, { ...GR, verm: 6.5, banda: 13, rotulo: v => v % 1 ? null : String(v) }),
+  vel: escala(...VC, { ...GR, rotulo: v => v % 1 ? null : String(VEL[v]) }),
+};
+[[TC, '×1000'], [VC, 'km/h']].forEach(([c, n]) => t(marcas, c[0] - 154, 282, 16, n, 'nome'));
+
+// anel que enche de a0 a a1 e clareia até a ponta. zona: trecho vermelho; feixe: a luz desce do anel para dentro e só o que passa da zona fica
+// vermelho; sem feixe, dentro da zona a barra inteira fica vermelha
+const mistura = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k))})`, ESC = [[18, 44, 128], [120, 18, 14]], CLARA = [[96, 160, 255], [255, 92, 70]];
+['#2f6bff', '#ff3a28'].forEach((c, i) => [TC, VC].forEach(([x, y], k) => defs.insertAdjacentHTML('beforeend', `<radialGradient id="feixe${k}${i}" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${R}"><stop offset="${RI / R}" stop-color="${c}" stop-opacity=".04"/><stop offset="1" stop-color="${c}" stop-opacity=".52"/></radialGradient>`)));
+function anel(c, a0, a1, zona, feixe) {
+  const N = 72, p = (a1 - a0) / N, s = Math.sign(p), anda = k => a0 + k * p, perto = (a, b) => s * a < s * b ? a : b, mostra = (e, on) => e.setAttribute('display', on ? 'inline' : 'none');
+  el(fundo, 'path', { class: 'trilho', d: setor(...c, R - FIO, R, a0, a1) }); if (zona) el(fundo, 'path', { class: 'zona', d: setor(...c, R - FIO, R, ...zona) });
+  const raios = feixe == null ? [] : [0, 1].map(i => el(luz, 'path', { fill: `url(#feixe${feixe}${i})` })), fat = Array.from({ length: N }, () => el(luz, 'path')), aZ = zona ? zona[0] : a1;
+  return (a, ruim) => { const n = (a - a0) / p, k = Math.ceil(n - 1e-9);
+    fat.forEach((e, i) => { mostra(e, i < k); if (i < k) { const v = +(feixe == null ? !!ruim : s * anda(i + .5) > s * aZ); e.setAttribute('d', setor(...c, R - FIO, R, anda(i), perto(a, anda(i) + p + s * .4))); e.setAttribute('fill', mistura(ESC[v], CLARA[v], ((i + 1) / k) ** 1.5)); } });
+    raios.forEach((e, i) => { const [x, y] = i ? [aZ, a] : [a0, perto(a, aZ)]; mostra(e, s * y > s * x); if (s * y > s * x) e.setAttribute('d', setor(...c, RI + 1, R - FIO, x, y)); }); };
+}
+// água e combustível enchem da esquerda para a direita na borda de baixo, entre o fim e o começo da escala
+const B0 = 229, B1 = 131, pos = (v, a, b) => B0 + (B1 - B0) * (Math.min(b, Math.max(a, v)) - a) / (b - a);
+const AN = { rpm: anel(TC, -A, A, [ANG.rpm(6.5), A], 0), vel: anel(VC, -A, A, null, 1), agua: anel(TC, B0, B1, [pos(115, 50, 130), B1]), comb: anel(VC, B0, B1, [B0, pos(12.5, 0, 100)]) };
+for (const c of [TC, VC]) el(fundo, 'circle', { class: 'aro', cx: c[0], cy: c[1], r: RI, 'stroke-width': 2 });
+
+// ---- miolo: giro e velocidade; embaixo, água e combustível ----
+const miolo = (c, un) => { t(vivo, c[0], c[1] + 50, 20, un, 'nome'); return t(vivo, c[0], c[1] + 1, 84, '', 'forte'); }, rpmT = miolo(TC, 'rpm'), velT = miolo(VC, 'km/h');
+const pe = (c, id, un) => { icone(id, c[0] - 62, 403, .22, '#69728a'); t(vivo, c[0] + 44, 408, 20, un, 'nome ini'); return t(vivo, c[0], 406, 44, '', 'forte'); }, aguaT = pe(TC, 'agua', '°C'), combT = pe(VC, 'comb', '%');
+
+// ---- meio: leituras do motor, a linha que liga os mostradores, parcial, marcha e total ----
+const LEIT = [['OIL TEMP', 'oleoT', 0, '°C'], ['OIL PRESS', 'oleoP', 1, 'bar'], ['BOOST', 'boost', 1, 'bar'], ['BATTERY', 'volts', 1, 'V']].map(([n, k, d, u], i) => { const y = 108 + i * 62;
+  if (i) el(vivo, 'line', { class: 'div', x1: 480, x2: 800, y1: y - 31, y2: y - 31 }); t(vivo, 482, y, 23, n, 'nome ini'); t(vivo, 760, y, 20, u, 'nome ini'); return [k, d, t(vivo, 748, y, 40, '', 'fim')]; });
+el(fundo, 'path', { class: 'aro', 'stroke-width': 3, 'stroke-linecap': 'round', d: 'M434,331Q446,352 474,352H806Q834,352 846,331' });
+t(vivo, 545, 371, 17, 'TRIP km', 'nome'); t(vivo, 735, 371, 17, 'ODO km', 'nome'); const tripT = t(vivo, 545, 398, 28, ''), odoT = t(vivo, 735, 398, 28, ''), marT = t(vivo, 640, 388, 58, '', 'forte');
+fileira(['esq', 'baixo', 'alto', 'neblina', 'dir'], 640, 36, 70, .2, '#3a4152'); fileira(['freio', 'bat', 'oleo', 'motor', 'desemb'], 640, 440, 70, .2, '#3a4152');
+
+liga({
+  inicial: { rpm: 0, vel: 0, agua: 50, comb: 70, oleoT: 50, oleoP: 0, boost: 0, volts: 12.4 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, 260], ['agua', 'Água °C', 50, 130], ['comb', 'Comb. %', 0, 100], ['oleoT', 'Óleo °C', 50, 150], ['oleoP', 'Óleo bar', 0, 8, .1], ['boost', 'Turbo bar', -1, 2, .05], ['volts', 'Bateria V', 10, 16, .1]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'desemb', 'freio', 'avisos'],
+  rel: { N: 0, 1: .0082, 2: .0142, 3: .0205, 4: .0272, 5: .0335, 6: .0395 },
+  motor: { corte: 6600, volta: 4300, sobe: 90, extra: e => { e.boost = Math.min(1.2, -.6 + e.rpm / 2600); e.oleoP = 1.2 + e.rpm / 1600; e.agua = Math.min(90, e.agua + .06); e.oleoT = Math.min(102, e.oleoT + .04); e.volts = 14.1; } },
+  acesa: e => ({ agua: e.agua >= 115, comb: e.comb <= 12.5, oleo: e.rpm > 0 && e.oleoP < 1 }),
+  desenha: e => { AN.rpm(ANG.rpm(e.rpm / 1000)); AN.vel(ANG.vel(casa(e.vel))); AN.agua(pos(e.agua, 50, 130), e.agua >= 115); AN.comb(pos(e.comb, 0, 100), e.comb <= 12.5);
+    rpmT.textContent = Math.round(e.rpm / 10) * 10; velT.textContent = Math.round(e.vel); marT.textContent = e.marcha; aguaT.textContent = Math.round(e.agua); combT.textContent = Math.round(e.comb); tripT.textContent = e.trip.toFixed(1); odoT.textContent = Math.floor(e.odo);
+    for (const [k, d, x] of LEIT) x.textContent = e[k].toFixed(d).replace('-0.0', '0.0').replace('-', '−'); },
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Vectra B CD Challenge/som.js"></script>
+<script src="../../dirigir.js" data-carro="alemao"></script>
+</body>
+</html>
