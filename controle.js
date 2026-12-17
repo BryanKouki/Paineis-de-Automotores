@@ -21,8 +21,15 @@ const Controle = (() => {
   };
   // câmbio em H: a alavanca segura um botão enquanto está engatada; no meio (neutro), nenhum
   const ALAVANCA = { m1: 1, m2: 2, m3: 3, m4: 4, m5: 5, m6: 6, mre: -1 };
-  // Logitech G29 (chave do volante em PS3), que não vem no layout padrão: borboletas e alavanca (Driving Force Shifter) já saem ligadas. O resto se liga na lista
-  const EH_G29 = /046d.*c24f/i, G29 = { sobe: { b: 4 }, desce: { b: 5 }, m1: { b: 12 }, m2: { b: 13 }, m3: { b: 14 }, m4: { b: 15 }, m5: { b: 16 }, m6: { b: 17 }, mre: { b: 18 } };
+  // Logitech G29 no PC: a chave de plataforma fica em PS4 (é o que a Logitech manda para PC). Com o G HUB instalado ele aparece como
+  // c24f (modo nativo, com embreagem, alavanca e luzes); sem o G HUB, como c260. Não vem no layout padrão: a direção (eixo X, esquerda negativa, direção direta),
+  // as borboletas e a alavanca (Driving Force Shifter) já saem ligadas. Os pedais não: qual eixo é cada pedal muda com o modo e o
+  // driver, e um eixo errado acelera sozinho. Por isso, ao conectar o G29 sem os pedais ligados, abre o passo a passo (PASSOS)
+  // na posição PS3 ele se passa por Driving Force GT (c29a; c294 é o modo de compatibilidade antigo), sem embreagem nem alavanca: a lista avisa
+  const EH_G29_PS3 = /046d.*(c29a|c294)/i;
+  const EH_G29 = /046d.*(c24f|c260)/i, G29 = { dir: { e: 0, r: 0, x: -1 }, sobe: { b: 4 }, desce: { b: 5 }, m1: { b: 12 }, m2: { b: 13 }, m3: { b: 14 }, m4: { b: 15 }, m5: { b: 16 }, m6: { b: 17 }, mre: { b: 18 } };
+  // passo a passo: tudo o que um volante completo tem (direção, pedais, borboletas, alavanca), um de cada vez; cada passo pode ser pulado
+  const PASSOS = ['dir', 'acel', 'freio', 'embr', 'sobe', 'desce', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mre', 'ignicao', 'mao', 'setaE', 'setaD', 'farol', 'alto'];
   // teclas, pela posição no teclado (e.code): as de um toque e as de segurar
   const TOQUES = { KeyE: 'sobe', KeyQ: 'desce', KeyR: 're', KeyI: 'ignicao', KeyL: 'farol', KeyF: 'alto', KeyA: 'setaE', KeyD: 'setaD', KeyH: 'alerta' };
   const SEGURAR = { acel: 'KeyW', freio: 'KeyS', embr: 'ShiftLeft', mao: 'Space', esq: 'ArrowLeft', dirt: 'ArrowRight' };
@@ -62,12 +69,14 @@ const Controle = (() => {
 #teclas:hover,#teclas:focus-visible,#teclas[aria-expanded=true]{opacity:1}
 #somBtn{background:none;border:0;padding:4px;color:inherit;opacity:.3;line-height:0;cursor:pointer}#somBtn:hover,#somBtn:focus-visible{opacity:1}#somBtn[aria-pressed=false] .ondas{display:none}
 #somVol{width:70px;margin:0}
+#somModo{font:12px system-ui,sans-serif;background:#22262b;color:#dde;border:1px solid #445;border-radius:5px;padding:1px 2px;cursor:pointer}
 #teclasLista{position:fixed;top:66px;right:10px;z-index:3;max-height:calc(100vh - 80px);overflow:auto;background:#15181bf5;border:1px solid #3a4350;border-radius:8px;padding:8px 12px;font:12px system-ui,sans-serif;color:#dde}
 #teclasLista table{border-collapse:collapse}#teclasLista th,#teclasLista td{text-align:left;padding:2px 14px 2px 0}#teclasLista th{color:#8b949e;font-weight:400}
 #teclasLista button{padding:1px 8px;font:inherit}#teclasLista button.ouve{color:#ffc56e;border-color:#ffc56e}
 #teclasLista p{margin:8px 0 6px;max-width:32em;color:#8b949e}#teclasLista label{margin-right:12px}</style>
 <div id="canto" style="position:fixed;top:24px;right:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#e6e9ee;font:700 30px system-ui,sans-serif">
   <span id="aviso" style="font:600 12px system-ui,sans-serif;color:#ff7b6b"></span>
+  <select id="somModo" aria-label="Fonte do som do motor" title="Fonte do som do motor" hidden><option value="gravado">Gravado</option><option value="sintetizado">Sintetizado</option><option value="aovivo">Engine Simulator ao vivo</option></select>
   <input id="somVol" type="range" min="0" max="1" step="0.05" aria-label="Volume do som do motor" title="Volume do som do motor" hidden>
   <button id="somBtn" aria-label="Som do motor" aria-pressed="false" title="Som do motor" hidden><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M1 5.5h3.5L9 1.5v13L4.5 10.5H1z" fill="currentColor"/><path class="ondas" d="M12 5q2 3 0 6M14.5 3q3.5 5 0 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
   <button id="teclas" aria-label="Teclas e botões para dirigir" aria-expanded="false" title="Teclas e botões para dirigir"><svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true"><rect x=".75" y=".75" width="20.5" height="14.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 5h2M8 5h2M12 5h2M16 5h2M4 8h2M8 8h2M12 8h2M16 8h2M6 11.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
@@ -154,25 +163,50 @@ const Controle = (() => {
     if (v.automatico) $('marcha').textContent = 'P';
 
     // lista de comandos: clicar no botão de um comando põe a lista à escuta do controle (aprendendo) até ele ser acionado
-    let aprendendo = null, recem = false;
+    let aprendendo = null, recem = false, fila = null; // fila: os passos que faltam no passo a passo
+    const NOME_H = { m1: '1ª marcha', m2: '2ª marcha', m3: '3ª marcha', m4: '4ª marcha', m5: '5ª marcha', m6: '6ª marcha', mre: 'Ré' };
     const desenha = () => {
       const rotulo = f => { const l = ligas[f]; return !l ? FUNCOES[f][2] : 'b' in l ? 'Botão ' + (l.b + 1) : 'Eixo ' + (l.e + 1); };
       const pede = f => f === 'dir' ? (aprendendo.eixo ? 'agora centralize…' : 'vire para a esquerda e segure…') : aprendendo.eixo ? 'agora solte…' : 'acione e segure…';
       const auto = v.automatico ? { sobe: 'Câmbio em D', desce: 'Câmbio em N; de novo, P (parado)', re: 'Câmbio em R (parado)' } : {};
-      $('teclasLista').innerHTML = `<table><tr><th>Função</th><th>Teclado</th><th>Controle ou volante</th></tr>${Object.keys(FUNCOES).filter(f => f !== 'embr' || !v.automatico).map(f =>
+      const passo = fila && aprendendo ? `<p style="color:#ffc56e">Passo ${fila.total - fila.length} de ${fila.total}: ${NOME_H[aprendendo.f] ? 'engate a ' + NOME_H[aprendendo.f].toLowerCase() + ' na alavanca' : (auto[aprendendo.f] || FUNCOES[aprendendo.f][0]) + ' — ' + pede(aprendendo.f)} <button id="pula">Pular</button> <button id="paraPasso">Parar</button></p>` : '';
+      let ps3 = false; try { ps3 = [...navigator.getGamepads()].some(p => p && EH_G29_PS3.test(p.id)); } catch (e) { }
+      const aviso = ps3 ? '<p style="color:#ffc56e">Se este volante for um G29, a chave de plataforma (atrás das luzes de giro) está em PS3: no PC ela fica em PS4, como a Logitech indica. Em PS3 ele se passa por Driving Force GT, e a embreagem e a alavanca não funcionam. Mude a chave com o volante desconectado e ligue de novo.</p>' : '';
+      $('teclasLista').innerHTML = aviso + passo + `<table><tr><th>Função</th><th>Teclado</th><th>Controle ou volante</th></tr>${Object.keys(FUNCOES).filter(f => f !== 'embr' || !v.automatico).map(f =>
         `<tr><td>${auto[f] || FUNCOES[f][0]}</td><td>${FUNCOES[f][1]}</td><td><button data-f="${f}"${aprendendo && aprendendo.f === f ? ` class="ouve">${pede(f)}` : `>${rotulo(f)}`}</button></td></tr>`).join('')}</table>
 <p>Para trocar um comando, clique nele e acione o botão, o pedal ou o volante. Vale qualquer controle, volante, pedaleira ou câmbio ligado ao computador.</p>
-<p>Câmbio em H (a alavanca do G29 já sai ligada):<br>${Object.keys(ALAVANCA).map(f => `<button data-f="${f}" title="${ligas[f] ? rotulo(f) : 'Clique e engate a alavanca'}"${aprendendo && aprendendo.f === f ? ' class="ouve">engate…' : `>${f === 'mre' ? 'R' : f[1]}${ligas[f] ? ' ✓' : ''}`}</button>`).join(' ')}${v.automatico ? '<br>Neste carro, automático: qualquer marcha põe em D, no meio é N e a ré é R; para o P, desça marcha.' : ''}</p>
-<label><input type="checkbox" id="volante"${ligas.volante ? ' checked' : ''}> Volante (direção direta)</label><button id="padrao">Restaurar padrão</button>`;
+<p>Câmbio em H (a alavanca do G29, no PC com a chave em PS4, já sai ligada; com outra, clique e engate):<br>${Object.keys(ALAVANCA).map(f => `<button data-f="${f}" title="${ligas[f] ? rotulo(f) : 'Clique e engate a alavanca'}"${aprendendo && aprendendo.f === f ? ' class="ouve">engate…' : `>${f === 'mre' ? 'R' : f[1]}${ligas[f] ? ' ✓' : ''}`}</button>`).join(' ')}${v.automatico ? '<br>Neste carro, automático: qualquer marcha põe em D, no meio é N e a ré é R; para o P, desça marcha.' : ''}</p>
+<label><input type="checkbox" id="volante"${ligas.volante ? ' checked' : ''}> Volante (direção direta)</label><button id="passo">Configurar passo a passo</button> <button id="padrao">Restaurar padrão</button>`;
     };
-    const lista = abre => { $('teclasLista').hidden = !abre; $('teclas').setAttribute('aria-expanded', abre); aprendendo = null; desenha(); };
+    const lista = abre => { $('teclasLista').hidden = !abre; $('teclas').setAttribute('aria-expanded', abre); aprendendo = null; fila = null; desenha(); };
+    // passo a passo: começa pela direção; num carro automático não há embreagem nem alavanca de marchas a ensinar além de D/N/R
+    const proximo = () => { aprendendo = fila && fila.length ? { f: fila.shift(), mem: {} } : null; if (!aprendendo) fila = null; desenha(); };
+    const passoAPasso = () => { lista(true); fila = PASSOS.filter(f => !(v.automatico && f === 'embr')); fila.total = fila.length; proximo(); };
     $('teclas').onclick = () => lista($('teclasLista').hidden);
 
     // som do motor (som.js do painel, se houver): todos os laços tocam sem parar, mudos; a cada quadro ganham volume os dois
     // vizinhos do giro atual, com a velocidade de reprodução acertando o tom. O volume e o brilho acompanham o acelerador
     const som = typeof SOM_MOTOR !== 'undefined' && SOM_MOTOR;
     // o som abre sempre desligado; o botão de alto-falante liga e mostra o slider de volume. Só o volume fica gravado no navegador
-    let audio = null, lacos = [], geral, filtro, mudo = true, nivel = .7;
+    let audio = null, lacos = [], geral, filtro, mudo = true, nivel = .7, modo = 'gravado', sint = null;
+    // motor sintetizado em tempo real: o perfil vem do som.js (motores/sintese.py); o carro pode trocar os cilindros (o V8 do dirigir.js)
+    const perfil = som && som.sintese && (v.motor ? { ...som.sintese, ...v.motor, ganho: som.sintese.ganho * (v.motor.ganhoRel ?? 1) } : som.sintese);
+    // Engine Simulator ao vivo: só aberto pelo executável (a ponte, ?ponte=, abre o engine-sim e repassa o giro e o acelerador para ele)
+    const ponte = new URLSearchParams(location.search).get('ponte'), temVivo = !!(ponte && som && som.mr);
+    try { const m = localStorage.somModo; modo = m === 'aovivo' && temVivo ? 'aovivo' : perfil && m === 'sintetizado' ? 'sintetizado' : 'gravado'; } catch (e) { }
+    // vivo.ok: null = ainda não pediu, false = o executável não tem o engine-sim; manda no máximo 20 vezes por segundo
+    const vivo = { ok: null, pedindo: false, ult: 0 };
+    const aoVivo = (giro, carga, volume) => {
+      if (vivo.ok === false) return;
+      if (!vivo.ok) {
+        if (!vivo.pedindo) { vivo.pedindo = true; fetch(`http://localhost:${ponte}/motor/abre?mr=${encodeURIComponent(som.mr)}`).then(r => r.json()).then(j => { vivo.ok = !!j.ok; if (!j.ok) semVivo(); }).catch(() => { vivo.ok = false; semVivo(); }).finally(() => { vivo.pedindo = false; }); }
+        return;
+      }
+      const agora = performance.now(); if (agora - vivo.ult < 50) return; vivo.ult = agora;
+      fetch(`http://localhost:${ponte}/motor?rpm=${Math.round(giro)}&acel=${carga.toFixed(3)}&liga=${!mudo && volume > 0 && giro > 100 ? 1 : 0}&vol=${nivel.toFixed(2)}`).catch(() => {});
+    };
+    const semVivo = () => { const o = $('somModo').querySelector('[value=aovivo]'); o.disabled = true; o.textContent = 'Engine Simulator (não encontrado)'; modo = perfil ? 'sintetizado' : 'gravado'; $('somModo').value = modo; };
+    if (temVivo) addEventListener('pagehide', () => navigator.sendBeacon(`http://localhost:${ponte}/motor/fecha`));
     try { nivel = +(localStorage.somVolume ?? .7); localStorage.removeItem('somMotor'); } catch (e) { } // somMotor: ligado/desligado que versões de teste gravavam
     const ligaSom = () => { // só pode nascer num gesto do usuário (tecla ou clique)
       if (!som) return;
@@ -187,6 +221,29 @@ const Controle = (() => {
         fonte.buffer = buf; fonte.loop = true; g.gain.value = 0; fonte.connect(g).connect(filtro); fonte.start();
         return { giro, fonte, g };
       });
+      if (perfil) criaSintetizado();
+    };
+    // o motor sintetizado: a classe Motor (MOTOR_DSP, lá embaixo) num AudioWorklet, ou no ScriptProcessor se o navegador não tiver,
+    // e depois a resposta ao impulso do escapamento do Engine Simulator
+    const criaSintetizado = async () => {
+      if (sint) return;
+      sint = { g: audio.createGain(), conv: audio.createConvolver() }; sint.g.gain.value = 0;
+      const bin = atob(perfil.ir), n = bin.length / 2, taxa = audio.sampleRate, m = Math.round(n * taxa / perfil.irTaxa), buf = audio.createBuffer(1, m, taxa), d = buf.getChannelData(0);
+      const a = i => i < n ? ((bin.charCodeAt(2 * i) | bin.charCodeAt(2 * i + 1) << 8) << 16 >> 16) / 32768 : 0;
+      for (let i = 0; i < m; i++) { const t = i * perfil.irTaxa / taxa, k = Math.floor(t), fr = t - k; d[i] = a(k) * (1 - fr) + a(k + 1) * fr; }   // na taxa do áudio do computador
+      // limitador: o pulso sintetizado tem picos mais altos que a gravação (que o Engine Simulator já nivelou)
+      const lim = audio.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 3; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12;
+      sint.conv.normalize = false; sint.conv.buffer = buf; sint.conv.connect(lim).connect(sint.g).connect(audio.destination);
+      const p = { ...perfil }; delete p.ir;
+      try {
+        const url = URL.createObjectURL(new Blob([MOTOR_DSP + "registerProcessor('motor', class extends AudioWorkletProcessor { constructor(o) { super(); this.m = new Motor(sampleRate, o.processorOptions); this.port.onmessage = e => Object.assign(this.m.alvo, e.data); } process(_, s) { this.m.render(s[0][0]); return true; } });"], { type: 'text/javascript' }));
+        await audio.audioWorklet.addModule(url);
+        sint.no = new AudioWorkletNode(audio, 'motor', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: p }); sint.manda = o => sint.no.port.postMessage(o);
+      } catch (e) {
+        const m = new (new Function(MOTOR_DSP + '; return Motor')())(audio.sampleRate, p);
+        sint.no = audio.createScriptProcessor(1024, 0, 1); sint.no.onaudioprocess = ev => m.render(ev.outputBuffer.getChannelData(0)); sint.manda = o => Object.assign(m.alvo, o);
+      }
+      sint.no.connect(sint.conv);
     };
     // som do turbo, sintetizado: o assobio da turbina (um tom que sobe com a rotação dela, mais um chiado de ar), que só aparece com
     // pressão, e o "psshh" da válvula de alívio ao tirar o pé com o turbo cheio (ruído num filtro agudo que desce; mais longo com mais pressão)
@@ -252,10 +309,15 @@ const Controle = (() => {
         if (k === i || k === i + 1) vai(l.fonte.playbackRate, Math.max(.05, giro / l.giro));
       });
       vai(filtro.frequency, 900 + 9000 * carga);                          // acelerador solto: som mais abafado
-      vai(geral.gain, mudo ? 0 : nivel * volume * (.3 + .7 * carga));
+      const sintetiza = modo === 'sintetizado' && sint && sint.manda, fora = modo === 'aovivo'; // ao vivo, o som sai do Engine Simulator
+      if (temVivo && (fora || vivo.ok)) aoVivo(giro, carga, fora ? volume : 0);
+      vai(geral.gain, mudo || sintetiza || fora ? 0 : nivel * volume * (.3 + .7 * carga));
+      if (sint && sint.manda) { sint.manda({ rpm: sintetiza ? giro : 0, carga, forca: sintetiza ? volume : 0 }); vai(sint.g.gain, sintetiza && !mudo ? nivel : 0); }
     };
     if (som) {
-      const mostraSom = () => { $('somBtn').setAttribute('aria-pressed', !mudo); $('somVol').hidden = mudo; };
+      if (!temVivo) $('somModo').querySelector('[value=aovivo]').remove();
+      const mostraSom = () => { $('somBtn').setAttribute('aria-pressed', !mudo); $('somVol').hidden = mudo; $('somModo').hidden = mudo || !(perfil || temVivo); };
+      $('somModo').value = modo; $('somModo').onchange = () => { modo = $('somModo').value; try { localStorage.somModo = modo; } catch (e) { } };
       $('somBtn').hidden = false; $('somVol').value = nivel; mostraSom();
       $('somBtn').onclick = () => { mudo = !mudo; mostraSom(); ligaSom(); };
       $('somVol').oninput = () => { nivel = +$('somVol').value; try { localStorage.somVolume = nivel; } catch (e) { } };
@@ -263,17 +325,25 @@ const Controle = (() => {
     }
     $('teclasLista').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'padrao') { ligas = {}; aprendendo = null; grava(); }
-      else aprendendo = aprendendo && aprendendo.f === b.dataset.f ? null : { f: b.dataset.f, mem: {} };
+      if (b.id === 'padrao') { ligas = {}; aprendendo = null; fila = null; grava(); }
+      else if (b.id === 'passo') return passoAPasso();
+      else if (b.id === 'pula') return proximo();
+      else if (b.id === 'paraPasso') { fila = null; aprendendo = null; }
+      else { fila = null; aprendendo = aprendendo && aprendendo.f === b.dataset.f ? null : { f: b.dataset.f, mem: {} }; }
       desenha();
     };
     $('teclasLista').onchange = e => { ligas.volante = e.target.checked; grava(); };
     // um volante ou controle fora do layout padrão, ainda sem nenhum comando ligado, abre a lista para ser configurado
-    addEventListener('gamepadconnected', e => { if (e.gamepad.mapping !== 'standard' && !Object.values(ligas).some(l => l.id === e.gamepad.id)) lista(true); });
+    // o G29 sem os pedais ligados começa direto o passo a passo (a direção, as borboletas e a alavanca já funcionam enquanto isso)
+    addEventListener('gamepadconnected', e => {
+      if (EH_G29.test(e.gamepad.id) && !(ligas.acel && ligas.acel.id === e.gamepad.id)) passoAPasso();
+      else if (EH_G29_PS3.test(e.gamepad.id)) lista(true); // mostra o aviso da chave em PS3
+      else if (e.gamepad.mapping !== 'standard' && !Object.values(ligas).some(l => l.id === e.gamepad.id)) lista(true);
+    });
     const liga = (l, p) => {
       ligas[aprendendo.f] = l;
       if (aprendendo.f === 'dir') ligas.volante = p.mapping !== 'standard'; // direção fora do layout padrão: é um volante
-      aprendendo = null; grava(); desenha();
+      grava(); if (fila) return proximo(); aprendendo = null; desenha();
     };
     // 1º passo: um botão apertado, ou um eixo levado ao fim do curso e seguro ali; 2º passo (eixo): solto, ele mostra o repouso
     const aprende = (pads, agora) => {
@@ -540,9 +610,10 @@ const Controle = (() => {
       // 8° de deriva, um pouco além do que os pneus da frente aguentam), a resposta é quadrática, para dar precisão perto do centro,
       // e as rodas viram no máximo a 40° por segundo
       let dirP = Math.max(-1, Math.min(1, le(pads, 'dir')));
-      if (!ligas.volante && Math.abs(dirP) < .08) dirP = 0; // folga do analógico
+      const volante = ligas.volante || (!ligas.dir && pads.some(p => EH_G29.test(p.id))); // a direção de fábrica do G29 já é de volante
+      if (!volante && Math.abs(dirP) < .08) dirP = 0; // folga do analógico
       const tecla = (seguras.has(SEGURAR.esq) ? 1 : 0) - (seguras.has(SEGURAR.dirt) ? 1 : 0);
-      if (ligas.volante && !tecla) esterco = dirP * v.esterco;
+      if (volante && !tecla) esterco = dirP * v.esterco;
       else esterco += Math.max(-.7 * dt, Math.min(.7 * dt, (tecla || dirP * Math.abs(dirP)) * Math.min(v.esterco, Math.atan(L * ADER * G / Math.max(vx * vx, 1)) + .14) - esterco));
 
       const r = marcha ? rel(marcha) : 0, sentido = marcha < 0 ? -1 : 1;
@@ -664,3 +735,38 @@ const Controle = (() => {
 
   return { ligar, hodometro };
 })();
+
+// Motor sintetizado em tempo real (opção "Sintetizado" do som): um pulso de gás por abertura de escape de cada cilindro, na ordem de
+// ignição do motor (motores/*.mr), mais forte com o acelerador e com uma pequena variação a cada ciclo; um passa-baixa que abre com o
+// giro, o ruído do ar que acompanha os pulsos, o eco do tubo e o corte da média. Depois disso vem a resposta ao impulso do escapamento
+// do Engine Simulator (ConvolverNode). O timbre de cada motor foi ajustado contra as gravações por motores/sintese.py, que tem a mesma conta.
+const MOTOR_DSP = `class Motor {
+  constructor(fs, p) {
+    this.fs = fs; this.p = p; this.th = 0; this.rpm = 0; this.carga = 0; this.forca = 0; this.alvo = { rpm: 0, carga: 0, forca: 0 }; this.i = 0;
+    this.tremor = p.cil.map(() => 0); this.lp = [0, 0, 0, 0]; this.en = [0, 0, 0, 0]; this.hn = [0, 0]; this.dc = [0, 0];
+    this.eco = new Float32Array(Math.max(1, Math.round(p.tubo * fs / 1000))); this.ie = 0; this.c = this.coef(1000); this.cen = this.coef(300);
+    this.an = Math.exp(-2 * Math.PI * 1800 / fs); this.ad = Math.exp(-2 * Math.PI * 20 / fs); this.sr = Math.exp(-1 / (fs * .03)); this.sc = Math.exp(-1 / (fs * .05));
+  }
+  coef(fc) { const w = 2 * Math.PI * Math.min(fc, this.fs * .45) / this.fs, a = Math.sin(w) / (2 * .7071), c = Math.cos(w), a0 = 1 + a; return [(1 - c) / 2 / a0, (1 - c) / a0, (1 - c) / 2 / a0, -2 * c / a0, (1 - a) / a0]; }
+  gauss() { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); }
+  render(out) {
+    const p = this.p, fs = this.fs, A = this.alvo, L = this.lp, E = this.en, H = this.hn, D = this.dc, en = this.cen, cil = p.cil;
+    for (let i = 0; i < out.length; i++) {
+      this.rpm = A.rpm + (this.rpm - A.rpm) * this.sr; this.carga = A.carga + (this.carga - A.carga) * this.sc; this.forca = A.forca + (this.forca - A.forca) * this.sc;
+      if (this.i++ % 64 === 0) this.c = this.coef(Math.max(60, p.fc * Math.pow(Math.max(this.rpm, 1) / 3000, p.alfa)));
+      const c = this.c, dth = this.rpm * 6 / fs; let x = 0;
+      for (let k = 0; k < cil.length; k++) {
+        const d = ((cil[k][0] + p.evo + this.tremor[k] - this.th) % 720 + 720) % 720;
+        if (d < dth) { x += cil[k][1] * (p.b0 + (1 - p.b0) * this.carga) * (1 + p.var * this.gauss()) * this.forca * Math.pow(p.giroRef / Math.max(this.rpm, 300), .7); this.tremor[k] = p.jit * this.gauss() * this.rpm * 6 / 1000; }
+      }
+      this.th = (this.th + dth) % 720;
+      const y = c[0] * x + c[1] * L[0] + c[2] * L[1] - c[3] * L[2] - c[4] * L[3]; L[1] = L[0]; L[0] = x; L[3] = L[2]; L[2] = y;
+      const ax = Math.abs(x), e = en[0] * ax + en[1] * E[0] + en[2] * E[1] - en[3] * E[2] - en[4] * E[3]; E[1] = E[0]; E[0] = ax; E[3] = E[2]; E[2] = e;
+      const r = (Math.random() * 2 - 1) * 1.732, h = this.an * (H[1] + r - H[0]); H[0] = r; H[1] = h;
+      let v = y + h * e * p.ruido;
+      if (p.g) { v += p.g * this.eco[this.ie]; this.eco[this.ie] = v; this.ie = (this.ie + 1) % this.eco.length; }
+      const o = this.ad * (D[1] + v - D[0]); D[0] = v; D[1] = o;
+      out[i] = o * p.ganho;
+    }
+  }
+}`;

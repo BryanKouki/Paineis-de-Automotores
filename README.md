@@ -43,6 +43,16 @@ Painéis próprios, em tela cheia no formato 1280×480, com os textos em inglês
 | **125cc** | Cara de moto popular, com lentes e combustível em leque, e a velocidade na escala de um carro (sem conta-giros). |
 | **Pé-de-Boi** | Só o velocímetro e um marcador de combustível gigante. |
 | **Natal** | Pisca-pisca em volta dos mostradores e uma árvore cuja estrela acende na hora de trocar de marcha. |
+| **Cup 90s** | Carro de copa dos anos 90: relógios de corrida numa chapa cinza, conta-giros grande, mistura, turbo, combustível, voltímetro e luz de troca. |
+| **Muscle** | Muscle car dos anos 70: três copos fundos com aro cromado, hodômetro de rolinhos e quatro relógios auxiliares. |
+| **Super** | Tela de superesportivo italiano: giro em blocos num arco, marcha grande vazada, barras listradas e as faixas brancas embaixo. |
+| **Fighter Jet** | Cockpit de caça a jato (F-14 como referência): velocímetro e conta-giros em caixas pretas aparafusadas, turbo, bateria, acelerador e combustível, fitas verticais de temperatura e pressão, tela verde com a marcha e os dados da injeção, colunas de lâmpadas de vidro e contadores de tambor. |
+
+### Mostradores de injeção
+
+| Mostrador | O que tem |
+| --- | --- |
+| **TecnoComb TC450** | O mostrador de injeção e datalogger, redesenhado em cima da foto: giro numa faixa que engrossa do amarelo ao vermelho, marcha e velocidade grandes, odômetro e parcial, temperatura do motor e do ar, sonda geral, barras de pressão do óleo e do combustível (0 a 8 bar), tanque, posição do acelerador (TPS) e o estado do motor, que só fica verde com o motor girando. Tela 1280 × 480, como a da Ghost. Textos em português, como no aparelho. |
 
 ### Acceleracers
 
@@ -103,7 +113,7 @@ Nos carros o motor precisa ser ligado: o miolo da ignição fica no canto dos co
 - **Saindo de frente**: esterço demais para a velocidade; os pneus da frente escorregam e o veículo perde velocidade depressa.
 - **Saindo de traseira**: a traseira escapou, por tirar o pé ou frear no meio da curva, ou pelo freio de mão; o veículo pode rodar.
 
-**Câmbio em H.** A marcha engatada é a posição da alavanca, e no meio é neutro. No Logitech G29, com a chave do volante em PS3, a alavanca (Driving Force Shifter) e as borboletas já saem ligadas; os pedais e a direção são ligados na lista, que abre sozinha na primeira vez. Em outro câmbio, clique em cada marcha na linha "Câmbio em H" da lista e engate a alavanca. Não é preciso pisar na embreagem. Se o giro fosse passar do limite, ou na ré com o carro andando, aparece "A marcha não entra" e o carro fica em neutro até dar.
+**Câmbio em H.** A marcha engatada é a posição da alavanca, e no meio é neutro. **Logitech G29 no PC:** a chave de plataforma do volante (em cima, atrás das luzes de giro) fica em **PS4**, que é a posição que a Logitech indica para PC; mude a chave com o volante desconectado. Instale o Logitech G HUB para a embreagem, a alavanca e as luzes funcionarem em tudo. Em PS3 o volante se passa por um Driving Force GT, sem embreagem nem alavanca, e a lista de comandos avisa. No PC, a direção, a alavanca (Driving Force Shifter) e as borboletas já saem ligadas. Na primeira vez que ele é conectado, abre o **passo a passo**, que pede um comando de cada vez: girar o volante, acelerador, freio, embreagem, as duas borboletas, cada marcha e a ré, ignição, freio de mão, setas e faróis. Cada passo pode ser pulado, e o passo a passo pode ser refeito pelo botão "Configurar passo a passo" da lista. Vale para qualquer volante. Em outro câmbio, clique em cada marcha na linha "Câmbio em H" da lista e engate a alavanca. Não é preciso pisar na embreagem. Se o giro fosse passar do limite, ou na ré com o carro andando, aparece "A marcha não entra" e o carro fica em neutro até dar.
 
 No analógico e no teclado o esterço máximo diminui com a velocidade, como nos jogos, e o fim do curso pede um pouco mais do que os pneus aguentam. O freio pelo teclado vai a 78% do pedal, o máximo antes de travar em linha reta; com gatilho ou pedal de verdade dá para passar disso.
 
@@ -118,6 +128,12 @@ Potência, torque, peso, pneus, aerodinâmica e entre-eixos vêm das fichas téc
 ## Som do motor
 
 Dirigindo, o painel toca o som do motor: marcha lenta, subida de giro, corte e motor de partida. O som abre sempre desligado: o botão de alto-falante ao lado da marcha liga, e ao lado dele aparece o slider de volume (o volume fica gravado no navegador). O volume e o brilho do som acompanham o acelerador.
+
+Ao lado do volume dá para escolher de onde vem o som (a escolha fica gravada no navegador):
+
+- **Gravado:** os trechos gravados no Engine Simulator, descritos abaixo.
+- **Sintetizado:** o som é gerado na hora, em tempo real. Cada cilindro solta um pulso de gás quando abre a válvula de escape, na ordem de ignição do motor e mais forte quanto mais acelerador; os pulsos passam por um filtro que abre com o giro, ganham o ruído do ar e o eco do tubo e, no fim, o mesmo escapamento do Engine Simulator (a resposta ao impulso dele). O timbre de cada motor foi ajustado contra a gravação dele por `motores/sintese.py`, e o Kouki Muscle e o Metal Maniacs soam como V8 de virabrequim cruzado.
+- **Engine Simulator ao vivo:** só aparece com o programa aberto pelo `Paineis de Automotores.exe`. O executável abre o Engine Simulator minimizado, com o motor daquele painel, e manda para ele o giro, o acelerador, a ignição e o volume do painel, 20 vezes por segundo. O dinamômetro do simulador segura o motor no giro do painel, e o som sai dele em tempo real, calculado pela física do motor. Ao sair do painel, o Engine Simulator fecha. Ele pesa no processador; se o computador for fraco, use o Gravado ou o Sintetizado.
 
 O som de cada motor foi gravado no [Engine Simulator](https://github.com/ange-yaghi/engine-sim) (v0.1.14a), a partir dos arquivos de motor da pasta `motores/`. Cada painel guarda no seu `som.js` um trecho da marcha lenta e um trecho a cada faixa de giro; o painel mistura os dois trechos vizinhos do giro atual e acerta o tom pela velocidade de reprodução. Para regravar: `motores/gravar.py` abre o Engine Simulator, liga o motor e grava a subida de giro, e `motores/montar.py` transforma a gravação no `som.js`. A linha Kouki e os Acceleracers usam o som da réplica mais parecida com o carro de cada painel.
 
@@ -140,6 +156,7 @@ controle.js                  teclado, controle, volante e simulação do veícul
 dirigir.js                   liga a linha Kouki e os Acceleracers ao controle.js, com os dados dos carros inventados
 pedal.png                    símbolo do pedal de partida das motos
 motores/                     motores para o Engine Simulator e os scripts que gravam e montam o som
+engine-sim/                  o Engine Simulator do modo ao vivo (compilado com a escuta do painel; licenças em engine-sim/licencas)
 CHANGELOG.md                 o que mudou em cada versão
 Paineis de Automotores.exe   abre o seletor e faz a ponte com a mídia do Windows
 launcher/                    código-fonte do executável, ícone e script de compilação

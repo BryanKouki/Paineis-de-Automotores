@@ -1,11 +1,13 @@
 // Launcher dos Painéis de Automotores: abre o seletor (index.html) numa janela própria e serve de ponte entre a
-// multimídia dos painéis e o que está tocando no Windows (a mesma informação do controle de mídia do sistema).
+// multimídia dos painéis e o que está tocando no Windows (a mesma informação do controle de mídia do sistema). Também abre o Engine
+// Simulator ao vivo (engine-sim\bin\engine-sim-app.exe, compilado com a escuta local) e repassa para ele o giro e o acelerador do painel.
 // Para compilar no Windows 10/11, sem instalar nada: launcher\compilar.cmd
 using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -53,6 +55,7 @@ static class Launcher
             if (sair) break;
         }
         ponte.Stop();
+        FechaMotor();
     }
 
     // janela própria (sem abas nem barra de endereço) no Edge ou no Chrome; sem eles, abre no navegador padrão
@@ -79,6 +82,7 @@ static class Launcher
         string rota = c.Request.Url.AbsolutePath;
         r.StatusCode = 204; // comandos não devolvem conteúdo
         if (rota == "/vivo") return;
+        if (rota.StartsWith("/motor")) { Motor(c, rota); return; }
 
         if (gerente == null) gerente = Esperar(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
         GlobalSystemMediaTransportControlsSession s = gerente.GetCurrentSession(); // o programa que o Windows considera o tocador atual
@@ -100,6 +104,46 @@ static class Launcher
                 break;
             default: r.StatusCode = 404; break;
         }
+    }
+
+    // ---- Engine Simulator ao vivo ----
+    // /motor/abre?mr=nome.mr: copia o motor da pasta motores para o engine-sim e o abre (minimizado) com ele; /motor?rpm=&acel=&liga=&vol=:
+    // repassa por UDP para 127.0.0.1:47640, onde o engine-sim compilado escuta; /motor/fecha: fecha o engine-sim que a ponte abriu
+    static Process motor;
+    static string motorMr;
+    static readonly UdpClient udp = new UdpClient();
+    static void Motor(HttpListenerContext c, string rota)
+    {
+        HttpListenerResponse r = c.Response;
+        string raiz = AppDomain.CurrentDomain.BaseDirectory, pasta = Path.Combine(raiz, "engine-sim"), bin = Path.Combine(pasta, "bin"), exe = Path.Combine(bin, "engine-sim-app.exe");
+        if (rota == "/motor/abre")
+        {
+            string mr = Path.GetFileName(c.Request.QueryString["mr"] ?? ""); // só o nome do arquivo: a página não escolhe pasta
+            string origem = Path.Combine(raiz, "motores", mr);
+            if (!File.Exists(exe) || !mr.EndsWith(".mr") || !File.Exists(origem)) { Texto(r, "{\"ok\":false}"); return; }
+            if (motor != null && !motor.HasExited && motorMr == mr) { Texto(r, "{\"ok\":true}"); return; }
+            FechaMotor();
+            string destino = Path.Combine(pasta, "assets", "engines", "paineis");
+            Directory.CreateDirectory(destino);
+            File.Copy(origem, Path.Combine(destino, mr), true);
+            File.WriteAllText(Path.Combine(bin, "session_info.tmp"), Path.Combine("..", "assets", "engines", "paineis", mr)); // o engine-sim abre o motor da última sessão
+            motor = Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = bin, WindowStyle = ProcessWindowStyle.Minimized, UseShellExecute = true });
+            motorMr = mr;
+            Texto(r, "{\"ok\":true}");
+            return;
+        }
+        if (rota == "/motor/fecha") { FechaMotor(); return; }
+        double rpm, acel, vol;
+        if (!double.TryParse(c.Request.QueryString["rpm"], NumberStyles.Float, Ponto, out rpm) || !double.TryParse(c.Request.QueryString["acel"], NumberStyles.Float, Ponto, out acel)) { r.StatusCode = 400; return; }
+        byte[] b = Encoding.ASCII.GetBytes(Math.Max(0, Math.Min(20000, rpm)).ToString("0", Ponto) + " " + Math.Max(0, Math.Min(1, acel)).ToString("0.000", Ponto) + " " + (c.Request.QueryString["liga"] == "1" ? "1" : "0")
+            + (double.TryParse(c.Request.QueryString["vol"], NumberStyles.Float, Ponto, out vol) ? " " + Math.Max(0, Math.Min(1, vol)).ToString("0.00", Ponto) : ""));
+        udp.Send(b, b.Length, "127.0.0.1", 47640);
+    }
+
+    static void FechaMotor()
+    {
+        try { if (motor != null && !motor.HasExited) { motor.CloseMainWindow(); if (!motor.WaitForExit(2000)) motor.Kill(); } } catch (Exception) { }
+        motor = null; motorMr = null;
     }
 
     static string Agora(GlobalSystemMediaTransportControlsSession s)

@@ -6,6 +6,8 @@
 (() => {
   // carros inventados, com números típicos de cada tipo. Com turbo, potência e torque são os do motor sem pressão (o controle.js multiplica)
   const CHAVE = { ateLigar: ['bat', 'oleo', 'motor'], teste: [] }, D = { tracao: 'D', frente: .61, hcg: .52, freioDiant: .82, esterco: .6, chave: CHAVE }, T = { ...D, tracao: 'T', frente: .52, hcg: .48, freioDiant: .7 };
+  // som sintetizado de V8 de virabrequim cruzado (ordem 1-8-4-3-6-5-7-2): as duas bancadas soam um pouco diferentes, o que faz o ronco irregular
+  const V8 = { cil: [[0, 1], [90, .8], [180, .8], [270, 1], [360, .8], [450, 1], [540, 1], [630, .8]], ganhoRel: .7 };
   const jipe = typeof MOTOR !== 'undefined' && MOTOR === 'diesel' ? { cv: 131, rpmCv: 3800, kgfm: 28.5, rpmKgfm: 2200 } : { cv: 190, rpmCv: 5000, kgfm: 32, rpmKgfm: 3000 };
   const CARROS = {
     popular: { ...D, cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6400, lenta: 900, marchas: [3.73, 1.96, 1.32, .95, .76], re: 3.31, final: 3.94, pneu: [165, 70, 13], kg: 983, cxA: .658, inercia: .14, tanque: 46, entreEixos: 2.443 },
@@ -24,7 +26,8 @@
     jipe: { ...T, ...jipe, rpmMax: typeof M !== 'undefined' ? M.corte : 6200, lenta: typeof M !== 'undefined' ? M.lenta : 800, marchas: [4.08, 2.29, 1.49, 1, .75], re: 4.1, final: 4.1, pneu: [265, 70, 16], kg: 2100, cxA: 1.4, inercia: .35, tanque: 95, entreEixos: 2.85, hcg: .72 },
     teku: { ...T, cv: 300, rpmCv: 9000, kgfm: 27, rpmKgfm: 6500, rpmMax: 9600, lenta: 900, marchas: [3.1, 2.1, 1.55, 1.22, 1, .85], re: 3, final: 4.6, pneu: [275, 35, 19], kg: 1250, cxA: .65, inercia: .12, tanque: 60, entreEixos: 2.6, hcg: .42,
       turbo: { pressao: 1.5, inicio: 3000, cheio: 5000 } },
-    muscle: { ...T, cv: 520, rpmCv: 8200, kgfm: 58, rpmKgfm: 5200, rpmMax: 9400, lenta: 850, marchas: [2.97, 2.07, 1.43, 1, .84, .7], re: 3.3, final: 4.1, pneu: [315, 35, 20], kg: 1550, cxA: .85, inercia: .2, tanque: 70, entreEixos: 2.75 },
+    v8: { ...T, motor: V8, cv: 300, rpmCv: 5200, kgfm: 56, rpmKgfm: 3400, rpmMax: 6000, lenta: 700, marchas: [2.52, 1.88, 1.46, 1], re: 2.59, final: 3.55, pneu: [235, 60, 15], kg: 1700, cxA: .95, inercia: .25, tanque: 76, entreEixos: 2.84 },   // V8 de muscle car de rua, câmbio de 4 (Kouki Muscle)
+    muscle: { ...T, motor: V8, cv: 520, rpmCv: 8200, kgfm: 58, rpmKgfm: 5200, rpmMax: 9400, lenta: 850, marchas: [2.97, 2.07, 1.43, 1, .84, .7], re: 3.3, final: 4.1, pneu: [315, 35, 20], kg: 1550, cxA: .85, inercia: .2, tanque: 70, entreEixos: 2.75 },
   };
   const V = CARROS[document.currentScript.dataset.carro], $ = id => document.getElementById(id), ctl = $('ctl');
   if (!V || typeof Controle === 'undefined') return;   // sem o controle.js, a página funciona com os controles dela
@@ -75,7 +78,8 @@
       const barras = $('agua') && +$('agua').max <= 10;   // o CS2 mostra a temperatura em barras
       const novo = { rpm: S.rpm, vel: S.vel, speed: S.vel, odo: S.odo, trip: S.trip, marcha: isNaN(m) ? m : +m, gear: isNaN(m) ? m : +m, cambio: m, acel, throttle: acel,
         agua: barras ? Math.round((S.agua - 50) / 10) : S.agua, oleoT: barras ? Math.round((S.oleo - 50) / 12) : S.oleo, temp: (S.agua - 50) * 1.2, waterTemp: S.agua, oilTemp: S.oleo,
-        oleoP, oleo: oleoP, oilPress: oleoP, volts, turbo: pressao, waterPress: gira ? 1 + S.rpm / 12000 : 0, aguaP: gira ? 1 + S.rpm / 12000 : 0, combP: gira ? 3 + Math.max(0, pressao) : 0, lambda: 1 - .12 * Math.max(0, pressao), ar: gira ? 32 + 10 * Math.max(0, pressao) : 25 };
+        oleoP, oleo: oleoP, oilPress: oleoP, volts, tps: acel, afr: gira ? 14.7 * (1 - .12 * Math.max(0, pressao)) : 0, map: gira ? 30 + .7 * acel + 100 * Math.max(0, pressao) : 101, turbo: pressao, waterPress: gira ? 1 + S.rpm / 12000 : 0, aguaP: gira ? 1 + S.rpm / 12000 : 0, combP: gira ? 3 + Math.max(0, pressao) : 0, lambda: 1 - .12 * Math.max(0, pressao), ar: gira ? 32 + 10 * Math.max(0, pressao) : 25,
+        avanco: gira ? Math.round(12 + 20 * Math.min(1, S.rpm / 4000) - 8 * Math.max(0, pressao)) : 0 };   // avanço da ignição (o Fighter Jet mostra)
       for (const k in novo) if (k in e || k === 'rpm') e[k] = novo[k];
       if ('laptimeMs' in e && S.vel > 1) { e.laptimeMs += dt * 1000; if (e.laptimeMs >= 90000) { e.lap++; e.laptimeMs = 0; } }   // não há pista: a volta dura 90 s, como na demonstração do painel
       if ('boost' in e) e.boost = limite('boost', pressao);

@@ -1,7 +1,7 @@
 // Versões: a do projeto (a mesma do release no GitHub) e a de cada painel, pelo nome da pasta dele.
 // Para lançar uma versão nova, mude os números aqui: a etiqueta no canto de cada janela vem deste arquivo.
 const VERSOES = {
-  projeto: '1.5',
+  projeto: '1.6',
   'Painel Corsa GLS Millenium Super com conta giros': '1.5',
   'Painel Astra 2011 Branco': '1.5',
   'Painel CG 125 2000': '1.5',
@@ -23,6 +23,11 @@ const VERSOES = {
   '125cc': '1.5',
   'Pe-de-Boi': '1.5',
   Natal: '1.5',
+  'Cup 90s': '1.6',
+  Muscle: '1.6',
+  Super: '1.6',
+  Tomcat: '1.6',
+  'TecnoComb TC450': '1.6',
   Acceleracers: '1.5',
 };
 

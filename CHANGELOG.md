@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.6
+
+### Novo
+
+- **Linha Kouki: quatro painéis novos**, em tela cheia no formato 1280×480 e com os textos em inglês:
+  - **Cup 90s:** carro de copa dos anos 90, com relógios de corrida de aro preto numa chapa de alumínio pintada de cinza, presa por presilhas. O conta-giros é grande e vem girado, com o 8 mil para cima. Tem ainda mistura (wideband), turbo e pressão do combustível em PSI, voltímetro e nível de combustível. As lâmpadas de óleo, injeção e temperatura ficam na chapa, e a luz de troca acende a 6 mil rpm.
+  - **Muscle:** muscle car do começo dos anos 70, com o painel do Chevelle SS 1970 como referência. O painel é de plástico preto com grão de couro, com três copos fundos de aro cromado:
+    - conta-giros até 7 mil, com vermelho a partir de 5.500;
+    - velocímetro até 200 km/h, com hodômetro de rolinhos;
+    - combustível com as luzes de aviso.
+    Nas pontas ficam quatro relógios auxiliares (volts, água, pressão do óleo em PSI e temperatura do óleo), e as setas, o farol alto e o freio de mão ficam em copinhos entre os copos.
+  - **Super:** a tela de um superesportivo italiano de hoje. O giro vem em blocos num arco, até 8 mil, com o vermelho a partir de 6 mil, e a marcha é grande e vazada. As barras listradas mostram temperatura e pressão do óleo, combustível e água. Embaixo ficam duas faixas brancas: numa, parcial, hodômetro, bateria e ar da admissão; na outra, a velocidade. Também mostra pressão do coletor e mistura, e o acelerador aparece em faixas no meio.
+  - **Fighter Jet:** cockpit de caça a jato, com o F-14 como referência e tudo o que a Ghost recebe do carro. Os instrumentos ficam em caixas pretas aparafusadas numa chapa cinza:
+    - velocímetro até 240 km/h e conta-giros até 8 mil, com vermelho a partir de 7 mil;
+    - turbo, bateria, acelerador e combustível em relógios pequenos;
+    - fitas verticais de temperatura (água e óleo) e de pressão (óleo e combustível).
+    No meio fica uma tela verde com a marcha, a pressão do coletor, a mistura (AFR e lambda), o avanço da ignição, o ar da admissão e a pressão da água. Dos lados dela ficam duas colunas de lâmpadas de vidro, e embaixo, os contadores de tambor do parcial e do total. Também virou skin da Ghost.
+- **Mostradores de injeção: TecnoComb TC450.** Seção nova no seletor, com o mostrador de injeção e datalogger redesenhado em cima da foto. A faixa do giro engrossa do amarelo ao vermelho, e a marcha e a velocidade aparecem grandes. Mostra também odômetro e parcial, temperatura do motor e do ar e sonda geral. A pressão do óleo e a do combustível aparecem em barras verticais de 0 a 8 bar, junto com o tanque, a posição do acelerador (TPS) e o estado do motor: verde só com o motor girando (a partir de 300 rpm) e vermelho com aviso, temperatura alta ou pouca pressão de óleo. A tela tem 1280 × 480, o tamanho da Ghost, e os textos ficam em português, como no aparelho. Ele se dirige como os outros e também virou skin da Ghost.
+- **Som do motor sintetizado em tempo real.** Ao lado do volume há a escolha entre **Gravado**, os trechos gravados no Engine Simulator, como antes, e **Sintetizado**. No sintetizado, o som é gerado na hora a partir da ordem de ignição de cada motor: um pulso de gás por cilindro, mais forte com o pé no acelerador, que passa pelo mesmo escapamento do Engine Simulator. Assim o som muda com o acelerador, e não só com o giro, e cada motor tem o timbre ajustado contra a sua gravação. O Kouki Muscle e o Metal Maniacs soam como V8. A escolha fica gravada no navegador.
+- **Engine Simulator ao vivo.** Terceira opção de som, para o programa aberto pelo executável: ele abre o Engine Simulator minimizado com o motor do painel e manda para ele o giro, o acelerador, a ignição e o volume, 20 vezes por segundo. O dinamômetro do simulador segura o motor no giro do painel, e o som sai do simulador em tempo real. O Engine Simulator vem na pasta `engine-sim`, compilado a partir do código aberto dele (licença MIT) com duas mudanças: escuta o painel só dentro do próprio computador e não manda nada para o Discord. Ao sair do painel, ele fecha.
+- **Os quatro se dirigem** pelo teclado, controle ou volante, como os outros: o Cup 90s com um turbo alemão, o Muscle com um V8 novo (câmbio de 4 marchas, corte a 6 mil rpm), o Super com o superesportivo e o Fighter Jet com o turbo de pista.
+
+### Mudanças
+
+- **Volante Logitech G29 completo.** No PC, com a chave de plataforma do volante em PS4 (a posição que a Logitech indica para PC), a direção (já como volante, com o esterço direto), as borboletas e a alavanca em H saem ligadas, com ou sem o G HUB. Se a chave estiver em PS3, em que o volante se passa por um Driving Force GT sem embreagem nem alavanca, a lista de comandos abre e avisa para mudar. Na primeira vez que o volante é conectado, abre um passo a passo que liga o resto, um comando de cada vez: direção, acelerador, freio, embreagem, borboletas, cada marcha e a ré, ignição, freio de mão, setas e faróis. Os pedais são aprendidos pelo próprio pedal, então funcionam em qualquer modo e driver. Cada passo pode ser pulado, e o passo a passo serve para qualquer volante (botão "Configurar passo a passo" na lista de comandos).
+- **Simulação:** o carro simulado passa a mandar também a mistura (AFR), a pressão do coletor (MAP), a posição do acelerador e o avanço da ignição para os painéis que mostram esses valores.
+
 ## 1.5
 
 ### Novo
