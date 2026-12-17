@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Fighter Jet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Chivo+Mono:wght@500&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--marca:#efefe8;--verm:#ff3b2a;--luz:#f7f3e4;--halo:rgba(255,248,228,.38)}
+  svg#p text{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600}
+  svg#p text.rot{font-weight:500;letter-spacing:.06em}
+  svg#p text.fim{text-anchor:end}svg#p text.ini{text-anchor:start}
+  svg#p .crt text{font-family:'Chivo Mono',monospace;font-weight:500;fill:#6dff94}svg#p .crt text.rot{letter-spacing:0;opacity:.78}
+  .crt{filter:drop-shadow(0 0 2px rgba(90,255,140,.55)) drop-shadow(0 0 7px rgba(60,255,120,.3))}.crt .linha{stroke:#6dff94;stroke-width:1.5;opacity:.3}
+  svg#p text.cont{font-family:'Chivo Mono',monospace;font-weight:500;fill:#ecebe3}
+  .fita{fill:#ecece4}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Fighter Jet"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki Fighter Jet (pasta Tomcat): painel com o visual do cockpit do F-14 Tomcat (referencias/), não uma cópia, com tudo o que a Ghost recebe do carro.
+// Velocímetro e conta-giros grandes em caixas pretas quadradas; embaixo, turbo, bateria, acelerador e combustível; nas pontas, as fitas
+// verticais de temperatura (água e óleo) e de pressão (óleo e combustível); no meio, a tela verde (VDI) com a marcha e as leituras da injeção,
+// as duas colunas de lâmpadas de vidro e os contadores de tambor (parcial e total). Limite a partir de 7000 (pedido dele).
+// Peças: scripts/tomcat_quadro.py (as posições daqui são as de lá).
+quadro();
+const VEL = [248, 162], CG = [1032, 162], TURBO = [171, 394], VOLTS = [325, 394], ACEL = [955, 394], COMB = [1109, 394];
+const t = (pai, x, y, txt, k, cls) => el(pai, 'text', { x, y, 'font-size': k, class: cls }, txt), ANG = {};
+
+// ---- mostradores redondos: 240° nos grandes, 270° nos pequenos ----
+ANG.vel = escala(...VEL, { min: 0, max: 240, a0: -120, a1: 120, rT: 122, passo: 5, medio: 10, maior: 20, L: [19, 12, 7], W: [4, 2.6, 1.7], folga: 9, fonte: 28, larg: .27, rotulo: v => v % 40 ? null : String(v) });
+const angCG = escala(...CG, { min: 0, max: 80, a0: -120, a1: 120, rT: 122, passo: 2.5, medio: 5, maior: 10, L: [19, 12, 7], W: [4, 2.6, 1.7], folga: 9, fonte: 34, larg: .27, verm: 70, banda: 7, rotulo: v => v % 10 ? null : String(v / 10) });
+ANG.rpm = rpm => angCG(rpm / 100);
+t(marcas, VEL[0], VEL[1] + 58, 'KM/H', 20, 'rot'); t(marcas, CG[0], CG[1] + 52, 'RPM', 20, 'rot'); t(marcas, CG[0], CG[1] + 75, '×1000', 15, 'rot');
+const peq = (c, o, nome) => { t(marcas, c[0], c[1] + 40, nome, 10.5, 'rot'); return escala(...c, { a0: -135, a1: 135, rT: 52, L: [10, 7, 4.5], W: [2.6, 1.8, 1.3], folga: 5, larg: .27, ...o }); };
+ANG.boost = peq(TURBO, { min: -1, max: 2, passo: .25, medio: .5, maior: 1, fonte: 16, rotulo: v => Number.isInteger(v) ? String(v) : null }, 'BOOST BAR');
+ANG.volts = peq(VOLTS, { min: 8, max: 16, passo: .5, medio: 1, maior: 2, fonte: 15, rotulo: v => v % 2 ? null : String(v) }, 'VOLTS');
+ANG.tps = peq(ACEL, { min: 0, max: 100, passo: 5, medio: 12.5, maior: 25, fonte: 14, rotulo: v => v % 25 ? null : String(v) }, 'THR %');
+ANG.comb = peq(COMB, { min: 0, max: 100, passo: 12.5, medio: 25, maior: 50, fonte: 17, verm: 12.5, banda: 4, abaixo: true, rotulo: v => ({ 0: 'E', 50: '½', 100: 'F' })[v] }, 'FUEL');
+console.assert(ANG.vel(120) === 0 && ANG.rpm(4000) === 0 && ANG.boost(.5) === 0 && ANG.volts(12) === 0 && ANG.comb(50) === 0, 'escala errada');
+
+// ---- fitas verticais: janela de 16 x 388 (y 46 a 434), a fita branca sobe de baixo; escala no meio, entre as duas janelas ----
+const FY0 = 48, FY1 = 432;
+function fitas(cx, titulo, nomes, min, max, maior, menor, verm) {
+  const y = v => FY1 - (v - min) / (max - min) * (FY1 - FY0), xs = [cx - 24, cx + 24];
+  t(marcas, cx, 29, titulo, 12.5, 'rot'); nomes.forEach((n, i) => t(marcas, xs[i], 452, n, 11, 'rot'));
+  for (let v = min; v <= max + 1e-9; v += menor) { const cls = verm != null && v >= verm ? 'v' : 'c', yy = f(y(v));   // no nível com número, o número é a marca (traço encostaria nele)
+    if (Math.abs(v / maior - Math.round(v / maior)) < 1e-6) { t(marcas, cx, yy, String(v), 13, cls); continue; }
+    for (const s of [-1, 1]) el(marcas, 'line', { x1: cx + s * 16.5, x2: cx + s * 11, y1: yy, y2: yy, class: cls, 'stroke-width': 1.6 }); }
+  return xs.map(x => { const r = el(vivo, 'rect', { x: x - 5, width: 10, class: 'fita' }); return v => { const yy = Math.max(FY0, Math.min(FY1, y(v))); r.setAttribute('y', f(yy)); r.setAttribute('height', f(FY1 - yy)); }; });
+}
+const [fAgua, fOleoT] = fitas(51, 'TEMP °C', ['WTR', 'OIL'], 40, 140, 20, 10, 120);
+const [fOleoP, fCombP] = fitas(1229, 'PRESS BAR', ['OIL', 'FUEL'], 0, 8, 2, .5);
+
+// ---- VDI: tela verde 256 x 256 (x 512 a 768, y 34 a 290): três leituras em cima, a marcha no meio, três embaixo ----
+const crt = el(svg, 'g', { class: 'crt' }); vivo.before(crt); const CX = [512 + 256 / 6, 640, 768 - 256 / 6];
+for (const y of [112, 212]) el(crt, 'line', { class: 'linha', x1: 528, x2: 752, y1: y, y2: y });
+const leitura = (i, y, nome, casas, k) => { t(crt, CX[i], y - 30, nome, 13, 'rot'); const n = t(crt, CX[i], y, '', 28); return e => n.textContent = (+e[k]).toFixed(casas); };
+const LEIT = [leitura(0, 88, 'MAP KPA', 0, 'map'), leitura(1, 88, 'AFR', 1, 'afr'), leitura(2, 88, 'LAMBDA', 2, 'lambda'),
+              leitura(0, 266, 'IGN °', 0, 'avanco'), leitura(1, 266, 'AIR °C', 0, 'ar'), leitura(2, 266, 'WTR BAR', 1, 'aguaP')];
+const tMarcha = t(crt, 640, 162, 'N', 110);
+
+// ---- contadores de tambor: parcial em cima e total embaixo, encostados à direita das janelas (x 592 a 716) ----
+t(marcas, 580, 366, 'TRIP', 17, 'rot fim'); t(marcas, 580, 422, 'ODO', 17, 'rot fim'); t(marcas, 731, 394, 'KM', 14, 'rot ini');
+const tTrip = t(vivo, 708, 367, '', 30, 'cont fim'), tOdo = t(vivo, 708, 423, '', 30, 'cont fim');
+
+// ---- lâmpadas: os símbolos dele nos vidros das duas colunas (setas em cima) ----
+const LY = [50, 126, 202, 278, 354, 430], APAG = '#3b3846';
+['esq', 'baixo', 'alto', 'neblina', 'desemb', 'freio'].forEach((id, i) => icone(id, 444, LY[i], .25, APAG));
+['dir', 'bat', 'oleo', 'agua', 'motor', 'comb'].forEach((id, i) => icone(id, 836, LY[i], .25, APAG));
+
+// ---- ponteiros brancos de avião, tampa preta fosca ----
+const BR = '#f3f3ec', P = { vel: ponteiro(...VEL, 112, 26, 4, 15, BR), rpm: ponteiro(...CG, 112, 26, 4, 15, BR) };
+for (const [k, c] of [['boost', TURBO], ['volts', VOLTS], ['tps', ACEL], ['comb', COMB]]) P[k] = ponteiro(...c, 46, 11, 2.2, 7, BR);
+
+liga({
+  inicial: { rpm: 0, vel: 0, tps: 0, boost: 0, map: 101, afr: 14.7, lambda: 1, avanco: 0, agua: 40, oleoT: 40, oleoP: 0, combP: 0, aguaP: 0, ar: 25, comb: 80, volts: 12.4 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, 240], ['tps', 'Acel. %', 0, 100], ['boost', 'Turbo bar', -1, 2, .01], ['map', 'MAP kPa', 20, 300], ['afr', 'AFR', 10, 20, .1],
+    ['lambda', 'Lambda', .7, 1.3, .01], ['avanco', 'Avanço °', -10, 50], ['agua', 'Água °C', 40, 140], ['oleoT', 'Óleo °C', 40, 140], ['oleoP', 'Óleo bar', 0, 8, .1], ['combP', 'Comb. bar', 0, 8, .1],
+    ['aguaP', 'Pressão água', 0, 3, .1], ['ar', 'Ar °C', -10, 90], ['comb', 'Comb. %', 0, 100], ['volts', 'Bateria V', 8, 16, .1]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'desemb', 'freio', 'avisos'],
+  rel: { N: 0, 1: .0105, 2: .0151, 3: .0218, 4: .0312, 5: .0372, 6: .0446 },
+  motor: { corte: 7200, volta: 4700, sobe: 60, extra: e => { const c = Math.max(0, Math.min(1, (e.rpm - 1500) / 3500));
+    Object.assign(e, { tps: Math.min(100, 30 + e.rpm / 90), boost: -.6 + 1.2 * c, lambda: 1 - .1 * c, avanco: Math.round(12 + 18 * Math.min(1, e.rpm / 3000) - 10 * c), oleoP: Math.min(6, 1.2 + e.rpm / 1500),
+      combP: 3 + .5 * c, aguaP: 1 + e.rpm / 12000, volts: 14.1, ar: 30 + 10 * c, agua: Math.min(90, e.agua + .06), oleoT: Math.min(100, e.oleoT + .045), comb: Math.max(0, e.comb - .004) });
+    e.map = (1 + e.boost) * 100; e.afr = 14.7 * e.lambda; } },
+  acesa: e => ({ agua: e.agua >= 115, comb: e.comb <= 12.5 }),
+  desenha: e => { for (const k in P) P[k](ANG[k](e[k])); fAgua(e.agua); fOleoT(e.oleoT); fOleoP(e.oleoP); fCombP(e.combP); LEIT.forEach(l => l(e));
+    tMarcha.textContent = e.marcha; tTrip.textContent = e.trip.toFixed(1); tOdo.textContent = Math.floor(e.odo); },
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Nissan Silvia S15/som-r.js"></script>
+<script src="../../dirigir.js" data-carro="pista"></script>
+</body>
+</html>

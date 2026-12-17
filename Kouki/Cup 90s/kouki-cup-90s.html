@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Cup 90s</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--marca:#f4f4f1;--verm:#ff3a26;--luz:#f4f8ff;--halo:rgba(185,212,255,.42)}
+  svg#p text{font-family:'Archivo',sans-serif;font-weight:700}
+  svg#p .marcas text.rot{font-weight:800}
+  svg#p .impresso text{font-weight:700;letter-spacing:.08em}
+  .lamp .acesa{opacity:0}.lamp.on .acesa{opacity:1}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Cup 90s"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki Cup 90s: carro de copa dos anos 90 (referencias/cup 90s referencia.png). Chapa de alumínio pintada de cinza com relógios de corrida
+// de aro preto: wideband (mistura), turbo e voltímetro numa fileira, pressão de combustível em cima e o conta-giros grande num copo, girado
+// com o 8 mil apontando para cima, como na referência; três lâmpadas (óleo, injeção, temperatura) e a luz de troca no copinho do conta-giros.
+// Escalas iguais às da referência (turbo e combustível em PSI). As peças são imagens de scripts/cup90s_quadro.py.
+quadro();
+const PEQ = { afr: [118, 352], boost: [338, 352], volts: [558, 352], combP: [730, 140], comb: [118, 140] }, TC = [1040, 250];
+const P0 = { rT: 80, L: [15, 10, 6], W: [3.6, 2.4, 1.5], folga: 6, fonte: 23, larg: .3, a0: -135, a1: 135 };
+const O = {
+  afr: { ...P0, min: 8, max: 18, passo: .5, medio: 1, maior: 2, rotulo: v => v % 2 || v === 8 || v === 18 ? null : String(v) },
+  boost: { ...P0, min: 0, max: 60, passo: 2, maior: 10, rotulo: v => v % 10 || v === 0 || v === 60 ? null : String(v) },
+  combP: { ...P0, min: 0, max: 100, passo: 5, medio: 10, maior: 20, rotulo: v => v % 20 || v === 0 || v === 100 ? null : String(v) },
+  rpm: { min: 0, max: 10000, a0: 152.5, a1: 397.5, rT: 184, passo: 500, maior: 1000, L: [34, 18, 18], W: [7, 4, 4], folga: 10, fonte: 46, larg: .3, rotulo: v => v % 1000 ? null : String(v / 1000) },
+};
+const C = { ...PEQ, rpm: TC }, ANG = {};
+for (const k in O) ANG[k] = escala(...C[k], O[k]);
+// turbo e pressão do combustível: guardados em bar (como o programa e a Ghost mandam), a escala impressa é em PSI, como na referência
+const PSI = 14.5038; for (const k of ['boost', 'combP']) { const a = ANG[k]; ANG[k] = bar => a(bar * PSI); }
+// os números das pontas, menores e na mesma folga até o traço
+const ponta = (k, v, t, fonte) => { const o = O[k], a = o.a0 + (o.a1 - o.a0) * (v - o.min) / (o.max - o.min), s = rad(a);
+  const [x, y] = pt(...C[k], o.rT - o.L[0] - o.folga - fonte * (o.larg * t.length * Math.abs(Math.sin(s)) + .36 * Math.abs(Math.cos(s))), a); el(marcas, 'text', { x: f(x), y: f(y), 'font-size': fonte }, t); };
+ponta('afr', 8, '8', 15); ponta('afr', 18, '18', 15); ponta('boost', 0, '0', 15); ponta('boost', 60, '60', 15); ponta('combP', 0, '0', 14); ponta('combP', 100, '100', 14);
+// voltímetro de arco curto: traços pendurados num arco só (a ponta de fora alinhada) e todos os números num arco por fora, cada um no seu traço
+const aV = v => -60 + 120 * (Math.min(18, Math.max(8, v)) - 8) / 10; ANG.volts = aV;
+// nível do combustível (pedido dele em 16/12): o mesmo arco curto do voltímetro, E à esquerda (vermelho), F à direita
+const aC = v => -60 + 120 * Math.min(100, Math.max(0, v)) / 100; ANG.comb = aC;
+for (let i = 0; i <= 8; i++) { const v = i * 12.5, k = i % 4 ? 1 : 0, [p, q] = [pt(...PEQ.comb, 58, aC(v)), pt(...PEQ.comb, 58 - [15, 9][k], aC(v))];
+  el(marcas, 'line', { x1: f(p[0]), y1: f(p[1]), x2: f(q[0]), y2: f(q[1]), class: i ? 'c' : 'v', 'stroke-width': [3.6, 2.4][k] }); }
+for (const [v, t] of [[0, 'E'], [50, '1/2'], [100, 'F']]) { const [x, y] = pt(...PEQ.comb, 72, aC(v)); el(marcas, 'text', { x: f(x), y: f(y), 'font-size': 19, class: v ? null : 'v' }, t); }
+for (let v = 8; v <= 18; v++) { const k = v % 2, [p, q] = [pt(...PEQ.volts, 58, aV(v)), pt(...PEQ.volts, 58 - [15, 9][k], aV(v))];
+  el(marcas, 'line', { x1: f(p[0]), y1: f(p[1]), x2: f(q[0]), y2: f(q[1]), class: 'c', 'stroke-width': [3.6, 2.4][k] }); }
+for (let v = 8; v <= 18; v += 2) { const [x, y] = pt(...PEQ.volts, 71, aV(v)); el(marcas, 'text', { x: f(x), y: f(y), 'font-size': 19 }, String(v)); }
+// o que vem impresso na face
+const rot = (k, dy, t, fonte) => el(marcas, 'text', { x: C[k][0], y: C[k][1] + dy, class: 'rot', 'font-size': fonte }, t);
+rot('afr', 54, 'WIDEBAND', 13); rot('afr', 67, 'AIR/FUEL', 8.5); rot('boost', 52, 'BOOST', 16); rot('volts', 40, 'VOLTS', 16);
+rot('combP', 48, 'FUEL', 16); rot('combP', 63, 'PSI', 9); rot('comb', 40, 'FUEL', 16); rot('comb', 55, 'LEVEL', 9); rot('rpm', 40, 'RPM', 36); rot('rpm', 76, 'x 1000', 22);
+
+// ---- lâmpadas: a acesa é a lente inteira com a claridade em volta (luzes.webp), o nome vem gravado na chapa ----
+const lampada = (id, x, y, r) => { const g = el(vivo, 'g', { class: 'lamp' }); el(g, 'clipPath', { id: 'c_' + id }).innerHTML = `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  el(g, 'image', { class: 'acesa', href: 'luzes.webp', width: 1280, height: 480, 'clip-path': `url(#c_${id})` }); ESPIAS[id] = g; };
+for (const [id, x, t] of [['oleo', 248, 'OIL'], ['motor', 338, 'ENGINE'], ['agua', 428, 'TEMP']]) { lampada(id, x, 140, 46); el(impresso, 'text', { x, y: 178, 'font-size': 14 }, t); }
+lampada('troca', 1215, 60, 48);
+
+// ---- ponteiros ----
+const VERM = '#ff5a1e', P = { rpm: ponteiro(...TC, 178, 40, 4.6, 24, VERM) };
+for (const k of ['afr', 'boost', 'combP']) P[k] = ponteiro(...PEQ[k], 76, 16, 2.4, 10, VERM);
+P.volts = ponteiro(...PEQ.volts, 56, 14, 2.2, 10, VERM); P.comb = ponteiro(...PEQ.comb, 56, 14, 2.2, 10, VERM);   // a ponta para na borda de fora dos traços
+
+liga({
+  inicial: { rpm: 0, vel: 0, afr: 8, boost: 0, volts: 12.4, combP: 0, agua: 50, comb: 75 },
+  ctl: [['rpm', 'RPM', 0, 10000, 50], ['afr', 'Mistura AFR', 8, 18, .1], ['boost', 'Turbo bar', 0, 4.1, .05], ['volts', 'Bateria V', 8, 18, .1], ['combP', 'Comb. bar', 0, 6.9, .05], ['comb', 'Comb. %', 0, 100], ['agua', 'Água °C', 50, 130]],
+  luzes: ['baixo', 'avisos'],
+  rel: { N: 0, 1: .0088, 2: .0128, 3: .0168, 4: .0205, 5: .0240, 6: .0270 },
+  motor: { corte: 6800, volta: 4600, sobe: 110, extra: e => { const psi = Math.max(0, Math.min(22, (e.rpm - 2800) / 190)); e.boost = psi / PSI; e.afr = e.rpm < 1200 ? 14.7 : 14.7 - 3.3 * psi / 22; e.volts = 14.1; e.combP = (43 + psi) / PSI; e.agua = Math.min(90, e.agua + .06); e.comb = Math.max(0, e.comb - .004); } },
+  acesa: e => ({ agua: e.agua >= 110, troca: e.rpm >= 6000 }),   // luz de troca para carro comum (pedido dele), não de corrida
+  desenha: e => { for (const k in P) P[k](ANG[k](e[k])); },
+});
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Vectra B CD Challenge/som.js"></script>
+<script src="../../dirigir.js" data-carro="alemao"></script>
+</body>
+</html>

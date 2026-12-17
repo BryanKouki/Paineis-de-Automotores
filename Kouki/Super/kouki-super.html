@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kouki Super</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;1,600;1,700;1,800&display=block">
+<link rel="stylesheet" href="../comum/painel.css">
+<style>
+  svg#p{--lcd:#15171b;--lcdHalo:transparent}
+  svg#p text{font-family:'Saira',sans-serif;font-style:italic;font-weight:700;fill:#f1f3f6}
+  svg#p text.n{font-weight:700}svg#p text.vm{fill:#ff3b2f}svg#p text.rot{font-style:normal;font-weight:600;fill:#d9dde3}
+  svg#p text.pq{font-weight:600;fill:#cfd4da}svg#p text.esc{fill:#16181c}svg#p text.esc.pq{fill:#3a3e45}
+  .seg{opacity:0}.seg.on{opacity:1}
+  .bloco{fill:url(#gApag)}.bloco.vm{fill:url(#gVerm)}.aceso .bloco{fill:url(#gAceso)}.aceso .bloco.vm{fill:url(#gVermAceso)}
+  .aceso{filter:drop-shadow(0 0 5px rgba(255,255,255,.35))}
+  #agulha{stroke:#ff3b2f;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 4px rgba(255,40,25,.95))}
+  svg#p #marcha{fill:#0b0c0f;stroke:#ff3b2f;stroke-width:5;paint-order:stroke;filter:drop-shadow(0 0 6px rgba(255,45,30,.75))}
+  .listra{stroke-width:2.5}.listra.c{stroke:#4b5059}.listra.vm{stroke:#ff3b2f}.acesas .listra.c{stroke:#eef1f4}
+  .pont{stroke:#ff3b2f;stroke-width:3.2;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(255,40,25,.9))}
+  .faixa{fill:#2c3037}.faixa.on{fill:#f1f3f6}
+  .ico .ch{fill:var(--off,#2a2d33)}
+</style>
+</head>
+<body>
+<div id="tela"><svg id="p" viewBox="0 0 1280 480" role="img" aria-label="Painel Kouki Super"></svg></div>
+<div id="ctl"></div>
+<script src="../comum/luzes_cs2.js"></script>
+<script src="../comum/painel.js"></script>
+<script>
+// Kouki Super: a tela do Lamborghini Huracán no modo de pista (referencias/super referencia 3.webp), redesenhada nas medidas dela:
+// a foto foi medida (centro do arco, raios, passo e vão dos blocos, faixas brancas, barras dos lados) e tudo aqui é essa geometria x 0,96.
+// O que muda: giro de carro comum (0–8 mil, vermelho do 6), textos em inglês, e no lugar dos cronômetros de volta (sem dado na Ghost)
+// pressão do coletor e mistura; embaixo hodômetro, parcial, bateria e ar da admissão.
+document.querySelector('#p defs').insertAdjacentHTML('beforeend', `
+  <radialGradient id="gApag" gradientUnits="userSpaceOnUse" cx="640" cy="550.5" r="500"><stop offset=".868" stop-color="#1b1e24"/><stop offset=".93" stop-color="#262a31"/><stop offset=".962" stop-color="#383d46"/><stop offset=".985" stop-color="#8d939d"/><stop offset="1" stop-color="#c9cdd4"/></radialGradient>
+  <radialGradient id="gAceso" gradientUnits="userSpaceOnUse" cx="640" cy="550.5" r="500"><stop offset=".868" stop-color="#9aa1ab"/><stop offset=".93" stop-color="#d3d8de"/><stop offset=".965" stop-color="#f1f3f5"/><stop offset="1" stop-color="#ffffff"/></radialGradient>
+  <radialGradient id="gVerm" gradientUnits="userSpaceOnUse" cx="640" cy="550.5" r="500"><stop offset=".868" stop-color="#3a110e"/><stop offset=".93" stop-color="#6c1912"/><stop offset=".962" stop-color="#b3241a"/><stop offset=".985" stop-color="#ff4335"/><stop offset="1" stop-color="#ff8074"/></radialGradient>
+  <radialGradient id="gVermAceso" gradientUnits="userSpaceOnUse" cx="640" cy="550.5" r="500"><stop offset=".868" stop-color="#a51c12"/><stop offset=".93" stop-color="#e0281b"/><stop offset=".965" stop-color="#ff4636"/><stop offset="1" stop-color="#ffa59a"/></radialGradient>
+  <linearGradient id="gBranco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#cfd2d7"/></linearGradient>
+  <linearGradient id="gLado" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121a29"/><stop offset="1" stop-color="#0c111b"/></linearGradient>
+  <radialGradient id="gTela" cx=".5" cy=".55" r=".75"><stop offset="0" stop-color="#121418"/><stop offset="1" stop-color="#060709"/></radialGradient>`);
+el(fundo, 'rect', { width: 1280, height: 480, fill: 'url(#gTela)' });
+
+// ---- o arco: círculo de centro C; contorno fino, blocos, trilho com as tampinhas dos números ----
+const C = [640, 550.5], R_CONT = 509, R_FORA = 500, R_DENTRO = 434, R_TRILHO = 419, R_BARRA = [421.5, 426.5], R_NUM = 405, A0 = -58.5, A1 = 58.5, MAX = 8000, VERM = 6000, N = 16, VAO = 3.8;
+const ang = v => A0 + (A1 - A0) * Math.min(1, Math.max(0, v / MAX)), P = (r, a) => pt(...C, r, a);
+const arco = (r, a0, a1) => { const [p, q] = [P(r, a0), P(r, a1)]; return `A${r},${r} 0 0 1 ${f(q[0])},${f(q[1])}`; };
+const anel = (r0, r1, a0, a1) => { const [p, q, s, t] = [P(r1, a0), P(r1, a1), P(r0, a1), P(r0, a0)]; return `M${f(p[0])},${f(p[1])}A${r1},${r1} 0 0 1 ${f(q[0])},${f(q[1])}L${f(s[0])},${f(s[1])}A${r0},${r0} 0 0 0 ${f(t[0])},${f(t[1])}Z`; };
+// contorno: o círculo até encostar na faixa branca (y 357)
+const aCont = Math.asin((640 - (640 - Math.sqrt(R_CONT ** 2 - (C[1] - 357) ** 2))) / R_CONT) * 180 / Math.PI;
+{ const [p, q] = [P(R_CONT, -aCont), P(R_CONT, aCont)]; el(fundo, 'path', { d: `M${f(p[0])},${f(p[1])}A${R_CONT},${R_CONT} 0 0 1 ${f(q[0])},${f(q[1])}`, fill: 'none', stroke: '#c3c8d0', 'stroke-width': 2.2 }); }
+// blocos: lados na direção do centro, o mesmo vão em toda a volta (medido na borda de fora), cantos arredondados de leve
+const blocos = (pai, cls) => { const g = el(pai, 'g', { class: cls }), meioVao = VAO / 2 / R_FORA * 180 / Math.PI;
+  for (let k = 0; k < N; k++) { const a = ang(k * MAX / N) + meioVao, b = ang((k + 1) * MAX / N) - meioVao;
+    el(g, 'path', { class: 'bloco' + (k * MAX / N >= VERM - 1e-6 ? ' vm' : ''), d: anel(R_DENTRO, R_FORA, a, b), 'stroke-linejoin': 'round' }); } return g; };
+blocos(fundo, 'apagados');
+const acesos = blocos(vivo, 'aceso'), corte = el(el(svg.querySelector('defs'), 'clipPath', { id: 'ateGiro' }), 'path');
+acesos.setAttribute('clip-path', 'url(#ateGiro)');
+const agulha = el(vivo, 'line', { id: 'agulha' });
+// trilho: linha fina no raio do trilho que sobe numa tampinha sobre cada número; entre as tampinhas, a barrinha branca (vermelha do 6 em diante)
+const TAMPA = [18, 7, 12.5];   // meia largura na base, meia largura em cima, altura (px)
+const deg = (px, r) => px / r * 180 / Math.PI;
+{ let d = ''; const nums = MAX / 1000;
+  for (let k = 0; k <= nums; k++) { const a = ang(k * 1000), [b0, b1, h] = TAMPA, pts = [P(R_TRILHO, a - deg(b0, R_TRILHO)), P(R_TRILHO + h, a - deg(b1, R_TRILHO + h)), P(R_TRILHO + h + 1.5, a), P(R_TRILHO + h, a + deg(b1, R_TRILHO + h)), P(R_TRILHO, a + deg(b0, R_TRILHO))];
+    d += (k ? 'L' : 'M') + pts.map(p => f(p[0]) + ',' + f(p[1])).join('L');
+    if (k < nums) { const a2 = ang((k + 1) * 1000), [q] = [P(R_TRILHO, a2 - deg(b0, R_TRILHO))]; d += arco(R_TRILHO, a + deg(b0, R_TRILHO), a2 - deg(b0, R_TRILHO));
+      const folga = deg(b0 + 5, R_BARRA[1]); el(fundo, 'path', { d: anel(R_BARRA[0], R_BARRA[1], a + folga, a2 - folga), fill: k * 1000 >= VERM ? '#ff3b2f' : '#e9ecf0' }); }
+    const [x, y] = P(R_NUM, a); el(fundo, 'text', { x: f(x), y: f(y), 'font-size': 37, class: 'n' + (k * 1000 >= VERM ? ' vm' : '') }, String(k)); }
+  el(fundo, 'path', { d, fill: 'none', stroke: '#868d98', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }); }
+el(fundo, 'text', { x: 222, y: 343, 'font-size': 13, class: 'rot' }, 'RPM x 1000');
+el(fundo, 'text', { x: 1058, y: 350, 'font-size': 17, class: 'vm', style: 'letter-spacing:.12em' }, 'RACE');
+el(fundo, 'line', { x1: 1012, y1: 343, x2: 1006, y2: 357, stroke: '#ff3b2f', 'stroke-width': 2.2 });
+
+// ---- marcha: a letra vazada, contorno vermelho (como no modo de pista da referência) ----
+const tMarcha = el(vivo, 'text', { id: 'marcha', x: 646, y: 246, 'font-size': 214, 'font-weight': 800 }, 'N');
+
+// ---- barras listradas dos lados (as da referência, espelhadas: o vermelho e a curva ficam do lado de dentro) ----
+const ladoEsq = `M0,156H${f(640 - Math.sqrt(527 ** 2 - (C[1] - 156) ** 2))}A527,527 0 0 0 ${f(640 - Math.sqrt(527 ** 2 - (C[1] - 355) ** 2))},355H0Z`;
+el(fundo, 'path', { d: ladoEsq, fill: 'url(#gLado)' }); el(fundo, 'path', { d: ladoEsq, fill: 'url(#gLado)', transform: 'translate(1280,0) scale(-1,1)' });
+function barra(x0, x1, yb, o) {   // x0 → x1: do mínimo ao máximo (x1 < x0 nas de escala invertida); yb = topo da barra
+  const H = 24, xv = v => x0 + (x1 - x0) * (Math.min(o.max, Math.max(o.min, v)) - o.min) / (o.max - o.min), vm = v => o.verm != null && (o.vermAbaixo ? v <= o.verm : v >= o.verm) - 0;
+  const a = Math.min(x0, x1), b = Math.max(x0, x1), incl = o.direita ? -9 : 9, id = 'b' + Math.round(a) + yb;   // listras "/" na esquerda, "\" na direita
+  el(svg.querySelector('defs'), 'clipPath', { id }).innerHTML = `<path d="M${a},${yb + H}L${a + incl},${yb}L${b + incl},${yb}L${b},${yb + H}Z"/>`;
+  const listras = acesas => { const g = el(acesas ? vivo : fundo, 'g', { 'clip-path': `url(#${id})`, class: acesas ? 'acesas' : null });
+    for (let x = a - 12; x <= b + 12; x += 4.7) { const v = o.min + (o.max - o.min) * (x - x0) / (x1 - x0); el(g, 'line', { x1: f(x), y1: yb + H, x2: f(x + incl), y2: yb, class: 'listra ' + (vm(v) ? 'vm' : 'c') }); } return g; };
+  listras(false); const g = listras(true), corta = el(el(svg.querySelector('defs'), 'clipPath', { id: id + 'v' }), 'rect', { y: yb - 4, height: H + 8 }); el(vivo, 'g', { 'clip-path': `url(#${id}v)` }).append(g);
+  // escala: linha fina com dentes e a ponta de dentro dobrando para cima, números em cima
+  const dentro = o.dentro, yl = yb - 8, ponta = dentro === 'b' ? [b + 6, b + 13] : [a - 6, a - 13];
+  el(fundo, 'path', { d: `M${dentro === 'b' ? a - 6 : b + 6},${yl}H${ponta[0]}L${ponta[1]},${yl - 8}`, fill: 'none', stroke: '#c9ced5', 'stroke-width': 1.6 });
+  for (const v of o.dentes) el(fundo, 'line', { x1: f(xv(v)), x2: f(xv(v)), y1: yl, y2: yl + 4, stroke: '#c9ced5', 'stroke-width': 1.6 });
+  for (const v of o.numeros) el(fundo, 'text', { x: f(xv(v)), y: yl - 12, 'font-size': 16, class: vm(v) ? 'vm' : 'pq' }, String(v));
+  const pont = el(vivo, 'line', { class: 'pont' });
+  return v => { const x = xv(v), [c0, c1] = [Math.min(x0, x), Math.max(x0, x)];
+    corta.setAttribute('x', f(c0 - 10)); corta.setAttribute('width', f(Math.max(0, c1 - c0 + 10)));
+    const t = (incl / H); pont.setAttribute('x1', f(x - t * 6)); pont.setAttribute('y1', yb + H + 6); pont.setAttribute('x2', f(x + t * (H + 9))); pont.setAttribute('y2', yb - 9); };   // passa da linha da escala, não chega aos números
+}
+const rotulo = (x, y, l1, l2, id, dir) => { const anc = dir ? 'start' : 'end';
+  el(fundo, 'text', { x, y, 'font-size': 14, class: 'rot', style: `text-anchor:${anc}` }, l1); el(fundo, 'text', { x, y: y + 15, 'font-size': 14, class: 'rot', style: `text-anchor:${anc}` }, l2);
+  return icone(id, dir ? x - 28 : x + 28, y + 7, .17, '#d9dde3'); };
+const BAR = {};
+BAR.oleoT = barra(58, 194, 228, { min: 50, max: 170, verm: 140, numeros: [50, 110, 170], dentes: [50, 80, 110, 140, 170], dentro: 'b' });
+rotulo(168, 170, 'Oil', 'Temp.', 'oleo'); delete ESPIAS.oleo;   // o desenho do óleo de cima é só o nome; a luz da pressão é a de baixo
+BAR.oleoP = barra(22, 158, 294, { min: 0, max: 10, verm: 8, numeros: [0, 5, 10], dentes: [0, 2.5, 5, 7.5, 10], dentro: 'b' });
+rotulo(70, 333, 'Oil', 'Press.', 'oleo');
+BAR.comb = barra(1086, 1222, 228, { min: 0, max: 100, verm: 12.5, vermAbaixo: true, numeros: [0, 50, 100], dentes: [0, 25, 50, 75, 100], dentro: 'a', direita: true });
+rotulo(1112, 177, 'Fuel', '', 'comb', true);
+BAR.agua = barra(1258, 1122, 294, { min: 50, max: 130, verm: 115, numeros: [50, 90, 130], dentes: [50, 70, 90, 110, 130], dentro: 'a', direita: true });
+rotulo(1210, 333, 'Water', 'Temp.', 'agua', true);
+
+// ---- faixas brancas de baixo, nas medidas da referência ----
+el(fundo, 'path', { d: 'M158,357H486L568,434H323Z', fill: 'url(#gBranco)' }); el(fundo, 'path', { d: 'M1122,357H794L712,434H957Z', fill: 'url(#gBranco)' });
+const un = (x, y, t, fs = 15) => el(fundo, 'text', { x, y, 'font-size': fs, class: 'esc pq', style: 'text-anchor:start' }, t);
+// linha de cima: parcial e total lado a lado (o hodômetro em linha da Ghost: total encostado à direita em x 470, parcial em x 360);
+// de baixo: bateria grande e ar da admissão, como o relógio e a temperatura da referência
+el(fundo, 'text', { x: 262, y: 381, 'font-size': 11, class: 'esc pq' }, 'TRIP');
+const poeTrip = digitos(332.4, 369, 20, 4, 2); un(368, 382, 'km');
+const poeOdo = digitos(427.6, 369, 20, 6); un(478, 382, 'km');
+const poeVolt = digitos(345, 398, 26, 3, 1); un(376, 419, 'V', 17);
+const poeAr = digitos(462, 405, 19, 3, 1); un(490, 419, '°C');
+const poeVel = digitos(915, 366, 46, 3); un(984, 382, 'km/h', 17);
+// no meio, o desenho de faixas da referência: acende de baixo para cima com o acelerador
+const FX = [[422, 34], [410, 27], [398, 21], [386, 15], [374, 10]].map(([y, w]) => el(vivo, 'path', { class: 'faixa', d: `M${640 - w - 4},${y + 8}H${640 + w + 4}L${640 + w},${y}H${640 - w}Z` }));
+for (const s of [-1, 1]) for (const [y, w0, w1] of [[397, 26, 66], [405, 30, 62]]) el(fundo, 'path', { d: `M${640 + s * w0},${y}H${640 + s * w1}V${y + 4}H${640 + s * w0}Z`, fill: '#3a3f47' });
+
+// ---- dados do motor no lugar dos cronômetros de volta: pressão do coletor e mistura ----
+const valor = (x, y, cap) => { const t = el(vivo, 'text', { x, y, 'font-size': 21, class: 'dado', style: 'text-anchor:end' }); el(fundo, 'text', { x: x - 2, y: y + 15, 'font-size': 11, class: 'pq', style: 'text-anchor:end' }, cap); return t; };
+const DADO = { map: valor(482, 312, 'MAP kPa'), afr: valor(838, 312, 'AFR') };   // um de cada lado, simétricos (o acelerador já está nas faixas do meio)
+
+// ---- luzes nos cantos de cima, com os símbolos dele ----
+fileira(['esq', 'baixo', 'alto', 'neblina'], 152, 50, 76, .26); fileira(['bat', 'motor', 'freio', 'dir'], 1128, 50, 76, .26);
+
+liga({
+  inicial: { rpm: 0, vel: 0, comb: 75, agua: 50, oleoT: 50, oleoP: 0, tps: 0, map: 101, afr: 14.7, volts: 12.4, ar: 28 },
+  ctl: [['rpm', 'RPM', 0, 8000, 50], ['vel', 'km/h', 0, 330], ['tps', 'Acelerador %', 0, 100], ['comb', 'Comb. %', 0, 100], ['agua', 'Água °C', 50, 130], ['oleoT', 'Óleo °C', 50, 170], ['oleoP', 'Óleo bar', 0, 10, .1],
+        ['map', 'MAP kPa', 20, 250], ['afr', 'AFR', 8, 20, .1], ['volts', 'Bateria V', 10, 16, .1], ['ar', 'Ar °C', -10, 70]],
+  luzes: ['esq', 'dir', 'baixo', 'alto', 'neblina', 'freio', 'avisos'],
+  rel: { N: 0, 1: .0088, 2: .0142, 3: .0198, 4: .0252, 5: .0306, 6: .0362 },
+  motor: { corte: 6800, volta: 4700, sobe: 90, extra: e => { e.tps = 100; e.map = 98; e.afr = 12.8; e.volts = 14.1; e.ar = 34;
+    e.oleoP = Math.min(6.5, 1.2 + e.rpm / 1400); e.agua = Math.min(90, e.agua + .06); e.oleoT = Math.min(98, e.oleoT + .045); e.comb = Math.max(0, e.comb - .004); } },
+  acesa: e => ({ agua: e.agua >= 115, comb: e.comb <= 12.5 }),
+  desenha: e => {
+    const a = ang(e.rpm); corte.setAttribute('d', `M${C[0]},${C[1]}L${P(R_FORA + 30, A0 - 2).map(f).join(',')}A${R_FORA + 30},${R_FORA + 30} 0 0 1 ${P(R_FORA + 30, a).map(f).join(',')}Z`);
+    const [p, q] = [P(R_DENTRO - 5, a), P(R_FORA + 5, a)]; agulha.setAttribute('x1', f(p[0])); agulha.setAttribute('y1', f(p[1])); agulha.setAttribute('x2', f(q[0])); agulha.setAttribute('y2', f(q[1]));
+    tMarcha.textContent = e.marcha === 0 ? 'N' : e.marcha;
+    for (const k in BAR) BAR[k](e[k]);
+    poeVel(String(Math.round(e.vel)).padStart(3, '0')); poeOdo(Math.floor(e.odo));   // sem zeros na frente: é como a Ghost mostra
+    poeTrip(String(Math.floor(e.trip * 10) % 10000).padStart(2, '0')); poeVolt(String(Math.round(e.volts * 10))); poeAr(String(Math.round(e.ar * 10)).padStart(2, '0'));
+    DADO.map.textContent = Math.round(e.map); DADO.afr.textContent = e.afr.toFixed(1);
+    FX.forEach((x, i) => x.classList.toggle('on', e.tps >= (i + .5) * 20));
+  },
+});
+console.assert(ang(0) === A0 && ang(MAX) === A1 && Math.abs(ang(4000)) < 1e-9, 'arco errado');
+</script>
+<!-- no programa: versão no canto, teclado/controle/volante, som do motor e o carro simulado -->
+<script src="../../versoes.js"></script>
+<script src="../../controle.js"></script>
+<script src="../../Painel Nissan Silvia S15/som-r.js"></script>
+<script src="../../dirigir.js" data-carro="superesportivo"></script>
+</body>
+</html>
