@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.1
+
+### Mudanças
+
+- **Carros de verdade nos painéis próprios.** Cada painel da linha Kouki dirige agora o carro que ele representa, com potência, torque, giro, relações de câmbio, pneus, peso e tração da ficha: o Super é um Lamborghini Huracán EVO (V10 aspirado de 640 cv, dupla embreagem de 7 com as relações do Audi R8 V10, tração integral), a Berlinetta uma Ferrari 458 Italia (V8 aspirado de 9 mil rpm), o Cullinan um Rolls-Royce Cullinan (V12 biturbo, automático de 8, integral), o Autobahn, o Cup 90s e o TC450 um VW Golf GTI, o Diesel uma Toyota Hilux 2.8, o Telemetry e o Fighter Jet um Subaru WRX STI (boxer turbo, integral), o Cup um Porsche 911 GT3 Cup, o CS2 um Honda Civic Type R EK9, o Muscle um Chevelle SS 454 de 1970 e o Pé-de-Boi um Fusca 1200.
+- **Som do motor de cada carro.** No som sintetizado, cada motor tem a ordem das explosões e o timbre dele: V10, V8 de virabrequim plano (Ferrari) e cruzado (muscle car), V12, boxer Subaru, boxer a ar do Fusca, seis cilindros contrapostos, diesel e VTEC. Nesses carros o som abre no Sintetizado, sem a opção Gravado, que era a gravação de outro motor; o Engine Simulator ao vivo abre o motor do próprio carro.
+- **Relações de câmbio das réplicas.** Corsa, Corsa GT Spec e Astra estavam com as mesmas relações; agora usam as das caixas Opel deles (F15 no Corsa, F17 no Astra 2.0).
+- **Tração integral, controle de tração e ABS.** A simulação passa a repartir o torque entre os eixos nos carros de tração integral e ganha o controle de tração e estabilidade, que corta o torque quando a roda patina ou a traseira escapa. Ele vem ligado e desliga no botão TC ao lado da marcha ou na tecla T, como num carro normal. Os carros modernos têm ABS, e a aderência dos pneus muda com o carro: de slick a pneu diagonal dos anos 70.
+
 ## 1.6
 
 ### Novo

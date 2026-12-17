@@ -10,7 +10,7 @@
 
   // Corsa 1.6 8V da ficha (como no painel do Corsa) com um turbo regulado de fábrica em 1,3 bar, que começa a encher a 2.500 rpm e
   // está cheio a 4.000; corte de giro a 6.800 rpm. Com 1,3 bar o torque passa do dobro (o controle.js multiplica pelo turbo)
-  const VEICULO = { cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6800, lenta: 850, marchas: [3.73, 1.96, 1.32, .95, .76], re: 3.31, final: 3.94,
+  const VEICULO = { cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6800, lenta: 850, marchas: [3.727, 2.136, 1.414, 1.121, .892], re: 3.545, final: 3.94,   // câmbio Opel F15 do Corsa
     pneu: [185, 55, 14], kg: 1000, cxA: .66, inercia: .13, tanque: TANQUE,
     entreEixos: 2.443, frente: .61, hcg: .5, tracao: 'D', freioDiant: .85, esterco: .6,
     turbo: { pressao: 1.3, inicio: 2500, cheio: 4000, limite: 2.3 }, // acima de 2,3 bar por mais de 1,5 s o motor de série quebra

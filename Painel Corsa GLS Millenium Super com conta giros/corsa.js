@@ -194,7 +194,7 @@ const Corsa = (() => {
   // as relações do câmbio (F15 WR) e do diferencial não achei em fonte confiável e são as que se costuma citar.
   // Para as curvas: entre-eixos da ficha técnica; distribuição de peso, altura do centro de gravidade, divisão dos freios e
   // esterço são valores típicos de um hatch pequeno de tração dianteira, não medidos neste carro.
-  const VEICULO = { cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6400, lenta: 900, marchas: [3.73, 1.96, 1.32, .95, .76], re: 3.31, final: 3.94,
+  const VEICULO = { cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6400, lenta: 900, marchas: [3.727, 2.136, 1.414, 1.121, .892], re: 3.545, final: 3.94,   // câmbio Opel F15 do 1.6
     pneu: [165, 70, 13], kg: 983, cxA: .658, inercia: .14, tanque: 46,
     entreEixos: 2.443, frente: .61, hcg: .53, tracao: 'D', freioDiant: .85, esterco: .6,
     chave: { ateLigar: ['bat', 'oleo', 'inj'], teste: [] } }; // luzes que o miolo da ignição comanda

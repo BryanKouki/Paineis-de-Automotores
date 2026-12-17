@@ -6,27 +6,59 @@
 (() => {
   // carros inventados, com números típicos de cada tipo. Com turbo, potência e torque são os do motor sem pressão (o controle.js multiplica)
   const CHAVE = { ateLigar: ['bat', 'oleo', 'motor'], teste: [] }, D = { tracao: 'D', frente: .61, hcg: .52, freioDiant: .82, esterco: .6, chave: CHAVE }, T = { ...D, tracao: 'T', frente: .52, hcg: .48, freioDiant: .7 };
-  // som sintetizado de V8 de virabrequim cruzado (ordem 1-8-4-3-6-5-7-2): as duas bancadas soam um pouco diferentes, o que faz o ronco irregular
-  const V8 = { cil: [[0, 1], [90, .8], [180, .8], [270, 1], [360, .8], [450, 1], [540, 1], [630, .8]], ganhoRel: .7 };
+  // ---- o motor de cada carro no som sintetizado (controle.js, classe Motor): onde cada cilindro solta o escape no ciclo de 720° e com que
+  // força, e o timbre (fc: brilho, alfa: quanto abre com o giro, ruido: chiado, tubo/g: ressonância do escapamento). mr = o motor no
+  // Engine Simulator ao vivo. Com motor próprio, o painel não oferece o "Gravado" (a gravação do som.js é de outro motor)
+  const cada = (n, passo, f) => Array.from({ length: n }, (_, i) => [i * passo, f(i)]);
+  const MOT = {
+    v10: { cil: cada(10, 72, i => i % 2 ? .92 : 1), fc: 950, alfa: .85, ruido: .45, tubo: 1.5, g: .3, ganhoRel: .55, mr: 'kouki_v10.mr' },          // V10 de 90°, explosões a cada 72°
+    v8plano: { cil: cada(8, 90, i => i % 2 ? .9 : 1), fc: 1000, alfa: .85, ruido: .5, tubo: 1.3, g: .35, ganhoRel: .62, mr: 'kouki_superesportivo.mr' },   // virabrequim plano: alterna as bancadas, grito agudo
+    v8cruz: { cil: [[0, 1], [90, .8], [180, .8], [270, 1], [360, .8], [450, 1], [540, 1], [630, .8]], fc: 380, alfa: .5, ruido: .7, tubo: 3, g: .3, ganhoRel: .7, mr: 'kouki_v8.mr' },   // 1-8-4-3-6-5-7-2: ronco irregular
+    v12: { cil: cada(12, 60, i => i % 2 ? .95 : 1), fc: 700, alfa: .6, ruido: .25, b0: .35, tubo: 2, g: .2, ganhoRel: .42, mr: 'kouki_luxo.mr' },
+    boxerEJ: { cil: [[0, 1], [195, .7], [360, 1.1], [525, .75]], fc: 420, alfa: .5, ruido: .9, tubo: 2.5, g: .35, mr: 'kouki_pista.mr' },        // coletores de comprimentos diferentes: o "borbulhar" do boxer Subaru
+    boxerAr: { cil: [[0, 1], [180, .85], [360, .95], [540, .85]], fc: 520, alfa: .4, ruido: 1.4, b0: .45, tubo: 1.2, g: .2 },                  // boxer refrigerado a ar
+    flat6: { cil: cada(6, 120, i => i % 2 ? .9 : 1), fc: 1000, alfa: .9, ruido: .5, tubo: 1.2, g: .3, ganhoRel: .8, mr: 'kouki_copa.mr' },
+    diesel: { cil: cada(4, 180, () => 1), fc: 350, alfa: .4, ruido: 2.6, b0: .6, tubo: 2, g: .2, mr: 'kouki_diesel.mr' },
+    vtec: { cil: cada(4, 180, () => 1), fc: 820, alfa: .9, ruido: .5, tubo: 1.2, g: .25, mr: 'kouki_aspirado.mr' },
+  };
+  const V8 = MOT.v8cruz;
   const jipe = typeof MOTOR !== 'undefined' && MOTOR === 'diesel' ? { cv: 131, rpmCv: 3800, kgfm: 28.5, rpmKgfm: 2200 } : { cv: 190, rpmCv: 5000, kgfm: 32, rpmKgfm: 3000 };
+  // ---- os carros: baseados no carro de verdade que cada painel representa (ficha do fabricante; relações de câmbio da ficha quando
+  // achadas, senão as citadas para o modelo). Com turbo, potência e torque são os do motor sem pressão: o controle.js multiplica por
+  // 1 + 0,9 × pressão. abs/tc: ABS e controle de tração e estabilidade (desligável no botão TC ou na tecla T); aderencia: pneus
+  const MOD = { abs: true, tc: true };
   const CARROS = {
     popular: { ...D, cv: 92, rpmCv: 5600, kgfm: 13, rpmKgfm: 2600, rpmMax: 6400, lenta: 900, marchas: [3.73, 1.96, 1.32, .95, .76], re: 3.31, final: 3.94, pneu: [165, 70, 13], kg: 983, cxA: .658, inercia: .14, tanque: 46, entreEixos: 2.443 },
-    sedan: { ...D, cv: 146, rpmCv: 5800, kgfm: 23.2, rpmKgfm: 3000, rpmMax: 6500, lenta: 800, marchas: [3.58, 2.02, 1.35, 1.03, .81], re: 3.31, final: 3.63, pneu: [215, 50, 17], kg: 1430, cxA: .62, inercia: .18, tanque: 60, entreEixos: 2.7 },
-    aspirado: { ...D, cv: 185, rpmCv: 7800, kgfm: 18.6, rpmKgfm: 5000, rpmMax: 8500, lenta: 900, marchas: [3.23, 2.1, 1.46, 1.11, .85], re: 3, final: 4.4, pneu: [195, 55, 15], kg: 1120, cxA: .62, inercia: .12, tanque: 50, entreEixos: 2.57 },
-    alemao: { ...D, cv: 115, rpmCv: 5600, kgfm: 18.4, rpmKgfm: 2600, rpmMax: 6700, lenta: 800, marchas: [3.77, 2.09, 1.47, 1.1, .87, .72], re: 3.99, final: 3.45, pneu: [225, 45, 17], kg: 1400, cxA: .62, inercia: .17, tanque: 55, entreEixos: 2.63,
-      turbo: { pressao: 1, inicio: 1500, cheio: 2600, assobio: .5, alivio: { vol: .35, tom: .8, dur: .7, piado: 0 } } },
-    diesel: { ...T, cv: 90, rpmCv: 3500, kgfm: 23, rpmKgfm: 2000, rpmMax: 4300, lenta: 750, marchas: [4.31, 2.33, 1.44, 1, .79, .63], re: 4, final: 3.73, pneu: [265, 65, 17], kg: 2050, cxA: 1.2, inercia: .35, tanque: 80, entreEixos: 3.08, hcg: .68,
-      turbo: { pressao: 1.6, inicio: 1200, cheio: 2100, assobio: .8, tom: .8, alivio: { vol: .2, tom: .7, dur: .6, piado: 0 } } },
-    superesportivo: { ...T, cv: 330, rpmCv: 7400, kgfm: 36, rpmKgfm: 4800, rpmMax: 7900, lenta: 900, marchas: [3.08, 2.19, 1.63, 1.29, 1.03, .84], re: 2.8, final: 4.2, pneu: [305, 30, 20], kg: 1500, cxA: .72, inercia: .16, tanque: 78, entreEixos: 2.65, frente: .42, hcg: .42,
-      turbo: { pressao: 1.2, inicio: 2500, cheio: 4000, assobio: .7 } },
-    luxo: { ...T, automatico: true, cv: 460, rpmCv: 5400, kgfm: 70, rpmKgfm: 2500, rpmMax: 6400, lenta: 650, marchas: [4.17, 2.34, 1.52, 1.14, .87, .69], re: 3.4, final: 3.15, pneu: [275, 45, 21], kg: 2400, cxA: .9, inercia: .4, tanque: 95, entreEixos: 3.2, frente: .5, hcg: .6 },
-    pista: { ...T, cv: 200, rpmCv: 6900, kgfm: 22, rpmKgfm: 5400, rpmMax: 7600, lenta: 950, marchas: [3.2, 2.1, 1.55, 1.2, 1, .83], re: 3, final: 3.9, pneu: [245, 40, 18], kg: 1150, cxA: .68, inercia: .12, tanque: 60, entreEixos: 2.55,
-      turbo: { pressao: 1.4, inicio: 2800, cheio: 4400 } },
-    copa: { ...T, cv: 510, rpmCv: 8000, kgfm: 48, rpmKgfm: 6200, rpmMax: 8500, lenta: 1100, marchas: [3.75, 2.38, 1.72, 1.34, 1.11, .96], re: 3, final: 3.3, pneu: [300, 35, 18], kg: 1260, cxA: .85, inercia: .12, tanque: 1e6, entreEixos: 2.46, frente: .4, hcg: .42 },   // sem marcador de combustível no painel: o tanque não acaba
+    // VW Fusca 1200 "Pé-de-Boi" (1965): boxer a ar de 36 cv, câmbio de 4, motor atrás, sem servo-freio, pneus diagonais (Kouki Pé-de-Boi)
+    fusca: { ...T, motor: MOT.boxerAr, cv: 36, rpmCv: 3700, kgfm: 8.5, rpmKgfm: 2000, rpmMax: 4500, lenta: 850, marchas: [3.8, 2.06, 1.32, .89], re: 3.88, final: 4.375, pneu: [155, 80, 15], kg: 760, cxA: .86, inercia: .09, tanque: 40, entreEixos: 2.4, frente: .4, hcg: .55, freioDiant: .65, aderencia: .8 },
+    sedan: { ...D, ...MOD, cv: 146, rpmCv: 5800, kgfm: 23.2, rpmKgfm: 3000, rpmMax: 6500, lenta: 800, marchas: [3.58, 2.02, 1.35, 1.03, .81], re: 3.31, final: 3.63, pneu: [215, 50, 17], kg: 1430, cxA: .62, inercia: .18, tanque: 60, entreEixos: 2.7 },
+    // Honda Civic Type R EK9 (B16B 1.6 VTEC, 185 cv a 8200 rpm, corte a 8400), câmbio de 5 (Kouki CS2)
+    aspirado: { ...D, motor: MOT.vtec, cv: 185, rpmCv: 8200, kgfm: 16.3, rpmKgfm: 7500, rpmMax: 8400, lenta: 900, marchas: [3.23, 2.105, 1.458, 1.107, .848], re: 3, final: 4.4, pneu: [195, 55, 15], kg: 1070, cxA: .6, inercia: .1, tanque: 45, entreEixos: 2.62, aderencia: 1.05 },
+    // VW Golf GTI (EA888 2.0 TSI, 230 cv e 35,7 kgfm com 1 bar), câmbio manual de 6, dianteira (Autobahn, Cup 90s, TC450)
+    alemao: { ...D, ...MOD, cv: 121, rpmCv: 6000, kgfm: 18.8, rpmKgfm: 3000, rpmMax: 6500, lenta: 750, marchas: [3.769, 2.087, 1.469, 1.098, .912, .76], re: 3.6, final: 3.65, pneu: [225, 40, 18], kg: 1350, cxA: .66, inercia: .15, tanque: 50, entreEixos: 2.63,
+      turbo: { pressao: 1, inicio: 1500, cheio: 2200, assobio: .35, alivio: { vol: .3, tom: .8, dur: .7, piado: 0 } } },
+    // Toyota Hilux 2.8 (1GD, 177 cv e 42,8 kgfm no manual), câmbio de 6, traseira (Kouki Diesel)
+    diesel: { ...T, ...MOD, motor: MOT.diesel, cv: 73, rpmCv: 3400, kgfm: 17.5, rpmKgfm: 1800, rpmMax: 4400, lenta: 750, marchas: [4.784, 2.423, 1.443, 1, .777, .643], re: 4.25, final: 3.909, pneu: [265, 65, 17], kg: 2100, cxA: 1.25, inercia: .35, tanque: 80, entreEixos: 3.085, hcg: .7,
+      turbo: { pressao: 1.6, inicio: 1100, cheio: 1600, assobio: .6, tom: .8, alivio: { vol: .15, tom: .7, dur: .6, piado: 0 } } },
+    // Ferrari 458 Italia (F136 4.5 V8 aspirado, 570 cv a 9000 rpm, 55,1 kgfm a 6000), dupla embreagem de 7, traseira (Kouki Berlinetta)
+    superesportivo: { ...T, ...MOD, motor: MOT.v8plano, cv: 570, rpmCv: 9000, kgfm: 55.1, rpmKgfm: 6000, rpmMax: 9000, lenta: 1000, marchas: [3.08, 2.19, 1.63, 1.29, 1.03, .84, .69], re: 2.9, final: 4.44, pneu: [295, 35, 20], kg: 1485, cxA: .7, inercia: .1, tanque: 86, entreEixos: 2.65, frente: .42, hcg: .42, aderencia: 1.2 },
+    // Lamborghini Huracán EVO (5.2 V10 aspirado, 640 cv a 8000 rpm, 61,2 kgfm a 6500), dupla embreagem de 7 com as relações totais do Audi R8 V10
+    // (mesmo motor e câmbio; ficha técnica Audi: 13,969 … 2,343, ré 11,801), tração integral (até ~30% na frente), 43/57 (Kouki Super)
+    huracan: { ...T, ...MOD, tracao: 'I', dianteira: .3, motor: MOT.v10, cv: 640, rpmCv: 8000, kgfm: 61.2, rpmKgfm: 6500, rpmMax: 8000, lenta: 1000, marchas: [13.969, 9.287, 6.746, 5.08, 4.003, 3.171, 2.343], re: 11.801, final: 1,
+      pneu: [305, 30, 20], kg: 1520, cxA: .7, inercia: .11, tanque: 80, entreEixos: 2.62, frente: .43, hcg: .4, aderencia: 1.25 },
+    // Rolls-Royce Cullinan (6.75 V12 biturbo, 571 cv e 86,7 kgfm a 1600 rpm), automático de 8, tração integral (Kouki Cullinan)
+    luxo: { ...T, ...MOD, automatico: true, tracao: 'I', dianteira: .45, motor: MOT.v12, cv: 350, rpmCv: 5000, kgfm: 53.2, rpmKgfm: 1600, rpmMax: 6000, lenta: 600, marchas: [5, 3.2, 2.143, 1.72, 1.314, 1, .822, .64], re: 3.456, final: 3.15, pneu: [285, 40, 22], kg: 2660, cxA: 1.15, inercia: .45, tanque: 100, entreEixos: 3.295, frente: .51, hcg: .62,
+      turbo: { pressao: .7, inicio: 1200, cheio: 1600, assobio: .12, tom: .9, alivio: { vol: .08, tom: .8, dur: .6, piado: 0 } } },
+    // Subaru WRX STI (EJ257 2.5 boxer turbo, 300 cv e 41,5 kgfm), câmbio de 6, tração integral 41/59 (Telemetry, Fighter Jet)
+    pista: { ...T, ...MOD, tracao: 'I', dianteira: .41, motor: MOT.boxerEJ, cv: 151, rpmCv: 6000, kgfm: 20.9, rpmKgfm: 4000, rpmMax: 6800, lenta: 800, marchas: [3.636, 2.375, 1.761, 1.346, .971, .756], re: 3.545, final: 3.9, pneu: [245, 35, 19], kg: 1530, cxA: .72, inercia: .15, tanque: 60, entreEixos: 2.65, frente: .59, hcg: .48, aderencia: 1.1,
+      turbo: { pressao: 1.1, inicio: 2800, cheio: 3800, assobio: .5 } },
+    // Porsche 911 GT3 Cup (4.0 boxer de 6 aspirado, 510 cv a 8400 rpm), sequencial de 6, slicks (Kouki Cup)
+    copa: { ...T, ...MOD, motor: MOT.flat6, cv: 510, rpmCv: 8400, kgfm: 48, rpmKgfm: 6150, rpmMax: 8500, lenta: 1100, marchas: [3.15, 2.18, 1.7, 1.39, 1.17, 1], re: 3, final: 3.36, pneu: [310, 30, 18], kg: 1260, cxA: .85, inercia: .1, tanque: 1e6, entreEixos: 2.46, frente: .38, hcg: .4, aderencia: 1.45 },   // sem marcador de combustível no painel: o tanque não acaba
     jipe: { ...T, ...jipe, rpmMax: typeof M !== 'undefined' ? M.corte : 6200, lenta: typeof M !== 'undefined' ? M.lenta : 800, marchas: [4.08, 2.29, 1.49, 1, .75], re: 4.1, final: 4.1, pneu: [265, 70, 16], kg: 2100, cxA: 1.4, inercia: .35, tanque: 95, entreEixos: 2.85, hcg: .72 },
-    teku: { ...T, cv: 300, rpmCv: 9000, kgfm: 27, rpmKgfm: 6500, rpmMax: 9600, lenta: 900, marchas: [3.1, 2.1, 1.55, 1.22, 1, .85], re: 3, final: 4.6, pneu: [275, 35, 19], kg: 1250, cxA: .65, inercia: .12, tanque: 60, entreEixos: 2.6, hcg: .42,
+    teku: { ...T, motor: MOT.vtec, cv: 300, rpmCv: 9000, kgfm: 27, rpmKgfm: 6500, rpmMax: 9600, lenta: 900, marchas: [3.1, 2.1, 1.55, 1.22, 1, .85], re: 3, final: 4.6, pneu: [275, 35, 19], kg: 1250, cxA: .65, inercia: .12, tanque: 60, entreEixos: 2.6, hcg: .42,
       turbo: { pressao: 1.5, inicio: 3000, cheio: 5000 } },
-    v8: { ...T, motor: V8, cv: 300, rpmCv: 5200, kgfm: 56, rpmKgfm: 3400, rpmMax: 6000, lenta: 700, marchas: [2.52, 1.88, 1.46, 1], re: 2.59, final: 3.55, pneu: [235, 60, 15], kg: 1700, cxA: .95, inercia: .25, tanque: 76, entreEixos: 2.84 },   // V8 de muscle car de rua, câmbio de 4 (Kouki Muscle)
+    // Chevrolet Chevelle SS 454 (LS6 1970, uns 360 cv líquidos e 69 kgfm), Muncie de 4, traseira, pneus diagonais, sem ABS (Kouki Muscle)
+    v8: { ...T, motor: V8, cv: 360, rpmCv: 5600, kgfm: 69, rpmKgfm: 3600, rpmMax: 6000, lenta: 750, marchas: [2.2, 1.64, 1.28, 1], re: 2.27, final: 3.73, pneu: [225, 70, 14], kg: 1700, cxA: 1, inercia: .25, tanque: 76, entreEixos: 2.845, frente: .56, hcg: .55, aderencia: .85 },
     muscle: { ...T, motor: V8, cv: 520, rpmCv: 8200, kgfm: 58, rpmKgfm: 5200, rpmMax: 9400, lenta: 850, marchas: [2.97, 2.07, 1.43, 1, .84, .7], re: 3.3, final: 4.1, pneu: [315, 35, 20], kg: 1550, cxA: .85, inercia: .2, tanque: 70, entreEixos: 2.75 },
   };
   const V = CARROS[document.currentScript.dataset.carro], $ = id => document.getElementById(id), ctl = $('ctl');

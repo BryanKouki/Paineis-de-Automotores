@@ -18,6 +18,7 @@ const Controle = (() => {
     setaE: ['Seta esquerda', 'A', 'Direcional ←', { b: 14 }], setaD: ['Seta direita', 'D', 'Direcional →', { b: 15 }],
     alerta: ['Pisca-alerta', 'H', 'Share', { b: 8 }],
     alto: ['Farol alto', 'F', 'Direcional ↑', { b: 12 }], farol: ['Faróis (iluminação)', 'L', 'L3', { b: 10 }],
+    tc: ['Controle de tração e estabilidade', 'T', '—', null],
   };
   // câmbio em H: a alavanca segura um botão enquanto está engatada; no meio (neutro), nenhum
   const ALAVANCA = { m1: 1, m2: 2, m3: 3, m4: 4, m5: 5, m6: 6, mre: -1 };
@@ -31,7 +32,7 @@ const Controle = (() => {
   // passo a passo: tudo o que um volante completo tem (direção, pedais, borboletas, alavanca), um de cada vez; cada passo pode ser pulado
   const PASSOS = ['dir', 'acel', 'freio', 'embr', 'sobe', 'desce', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mre', 'ignicao', 'mao', 'setaE', 'setaD', 'farol', 'alto'];
   // teclas, pela posição no teclado (e.code): as de um toque e as de segurar
-  const TOQUES = { KeyE: 'sobe', KeyQ: 'desce', KeyR: 're', KeyI: 'ignicao', KeyL: 'farol', KeyF: 'alto', KeyA: 'setaE', KeyD: 'setaD', KeyH: 'alerta' };
+  const TOQUES = { KeyE: 'sobe', KeyQ: 'desce', KeyR: 're', KeyI: 'ignicao', KeyL: 'farol', KeyF: 'alto', KeyA: 'setaE', KeyD: 'setaD', KeyH: 'alerta', KeyT: 'tc' };
   const SEGURAR = { acel: 'KeyW', freio: 'KeyS', embr: 'ShiftLeft', mao: 'Space', esq: 'ArrowLeft', dirt: 'ArrowRight' };
   const G = 9.81, AR = 1.2, CONDUTOR = 75, RENDIMENTO = .9;
   // pneus em asfalto seco: aderência e rigidez (por unidade de carga) ao escorregar no sentido da roda e de lado. De lado, a
@@ -76,6 +77,7 @@ const Controle = (() => {
 #teclasLista p{margin:8px 0 6px;max-width:32em;color:#8b949e}#teclasLista label{margin-right:12px}</style>
 <div id="canto" style="position:fixed;top:24px;right:10px;z-index:3;display:flex;align-items:center;gap:6px;color:#e6e9ee;font:700 30px system-ui,sans-serif">
   <span id="aviso" style="font:600 12px system-ui,sans-serif;color:#ff7b6b"></span>
+  <button id="tcBtn" aria-pressed="true" title="Controle de tração e estabilidade (T): ligado" style="font:700 11px system-ui,sans-serif;padding:3px 6px;border-radius:5px;border:1px solid #445;background:#22262b;color:#8fd18f;cursor:pointer" hidden>TC</button>
   <select id="somModo" aria-label="Fonte do som do motor" title="Fonte do som do motor" hidden><option value="gravado">Gravado</option><option value="sintetizado">Sintetizado</option><option value="aovivo">Engine Simulator ao vivo</option></select>
   <input id="somVol" type="range" min="0" max="1" step="0.05" aria-label="Volume do som do motor" title="Volume do som do motor" hidden>
   <button id="somBtn" aria-label="Som do motor" aria-pressed="false" title="Som do motor" hidden><svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M1 5.5h3.5L9 1.5v13L4.5 10.5H1z" fill="currentColor"/><path class="ondas" d="M12 5q2 3 0 6M14.5 3q3.5 5 0 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
@@ -149,6 +151,13 @@ const Controle = (() => {
     const L = v.entreEixos, cgF = L * (1 - v.frente), cgT = L * v.frente;     // do centro de gravidade ao eixo dianteiro e ao traseiro, m
     const guinada = massa * cgF * cgT;                                        // inércia de guinada, kg·m² (aproximação usual)
     const motriz = v.tracao === 'T' ? 1 : 0;                                  // eixo que traciona: 0 dianteiro, 1 traseiro
+    // quanto do torque vai a cada eixo [dianteiro, traseiro]: integral ('I') reparte (v.dianteira, a parte da frente); o motor gira com a média
+    const reparte = v.tracao === 'I' ? [v.dianteira ?? .4, 1 - (v.dianteira ?? .4)] : motriz ? [0, 1] : [1, 0];
+    const um = () => reparte[0] * u[0] + reparte[1] * u[1];                  // velocidade das rodas que o motor "vê"
+    const aderencia = v.aderencia ?? 1;                                        // pneus: 1 = de rua comum; esportivo largo, mais
+    // controle de tração e estabilidade (carros que têm: v.tc): corta o torque quando a roda motriz patina ou a traseira escapa; liga
+    // sozinho, como num carro de verdade, e desliga no botão TC ou na tecla T. ABS (v.abs): a roda não trava na freada
+    let tcLigado = !!v.tc, tcFator = 1;
     console.assert(torque(v.rpmKgfm) === tMax && Math.abs(torque(v.rpmCv) - tPot) < 1e-9 && tPot <= tMax, 'torque');
     // turbo: pressão relativa na admissão (bar; abaixo de zero é vácuo, com a borboleta fechada). O torque cresce com a pressão
     // absoluta, com 10% de perda pelo ar mais quente depois de comprimido
@@ -160,6 +169,11 @@ const Controle = (() => {
     const sopro = () => TB ? 1 + .9 * Math.max(0, pressao) : 1;
 
     document.body.insertAdjacentHTML('beforeend', VISOR);
+    if (v.tc) {   // botão TC: aceso (verde) = ligado; apagado = desligado, como o botão de um carro de verdade
+      const b = $('tcBtn'); b.hidden = false;
+      b.onclick = () => { tcLigado = !tcLigado; b.setAttribute('aria-pressed', tcLigado); b.style.color = tcLigado ? '#8fd18f' : '#ff9b6b'; b.style.textDecoration = tcLigado ? '' : 'line-through';
+        b.title = 'Controle de tração e estabilidade (T): ' + (tcLigado ? 'ligado' : 'desligado'); perdaTexto = tcLigado ? 'Controle de tração ligado' : 'Controle de tração desligado'; perdaAte = performance.now() + 1500; };
+    }
     if (v.automatico) $('marcha').textContent = 'P';
 
     // lista de comandos: clicar no botão de um comando põe a lista à escuta do controle (aprendendo) até ele ser acionado
@@ -192,14 +206,15 @@ const Controle = (() => {
     // motor sintetizado em tempo real: o perfil vem do som.js (motores/sintese.py); o carro pode trocar os cilindros (o V8 do dirigir.js)
     const perfil = som && som.sintese && (v.motor ? { ...som.sintese, ...v.motor, ganho: som.sintese.ganho * (v.motor.ganhoRel ?? 1) } : som.sintese);
     // Engine Simulator ao vivo: só aberto pelo executável (a ponte, ?ponte=, abre o engine-sim e repassa o giro e o acelerador para ele)
-    const ponte = new URLSearchParams(location.search).get('ponte'), temVivo = !!(ponte && som && som.mr);
-    try { const m = localStorage.somModo; modo = m === 'aovivo' && temVivo ? 'aovivo' : perfil && m === 'sintetizado' ? 'sintetizado' : 'gravado'; } catch (e) { }
+    // carro com motor próprio (v.motor: V10, V8, V12, boxer...): a gravação do som.js é de outro motor, então ele não tem "Gravado"
+    const mrVivo = (v.motor && v.motor.mr) || (som && som.mr), ponte = new URLSearchParams(location.search).get('ponte'), temVivo = !!(ponte && mrVivo), soSint = !!(v.motor && perfil);
+    try { const m = localStorage.somModo; modo = m === 'aovivo' && temVivo ? 'aovivo' : perfil && (m === 'sintetizado' || soSint) ? 'sintetizado' : 'gravado'; } catch (e) { if (soSint) modo = 'sintetizado'; }
     // vivo.ok: null = ainda não pediu, false = o executável não tem o engine-sim; manda no máximo 20 vezes por segundo
     const vivo = { ok: null, pedindo: false, ult: 0 };
     const aoVivo = (giro, carga, volume) => {
       if (vivo.ok === false) return;
       if (!vivo.ok) {
-        if (!vivo.pedindo) { vivo.pedindo = true; fetch(`http://localhost:${ponte}/motor/abre?mr=${encodeURIComponent(som.mr)}`).then(r => r.json()).then(j => { vivo.ok = !!j.ok; if (!j.ok) semVivo(); }).catch(() => { vivo.ok = false; semVivo(); }).finally(() => { vivo.pedindo = false; }); }
+        if (!vivo.pedindo) { vivo.pedindo = true; fetch(`http://localhost:${ponte}/motor/abre?mr=${encodeURIComponent(mrVivo)}`).then(r => r.json()).then(j => { vivo.ok = !!j.ok; if (!j.ok) semVivo(); }).catch(() => { vivo.ok = false; semVivo(); }).finally(() => { vivo.pedindo = false; }); }
         return;
       }
       const agora = performance.now(); if (agora - vivo.ult < 50) return; vivo.ult = agora;
@@ -316,6 +331,7 @@ const Controle = (() => {
     };
     if (som) {
       if (!temVivo) $('somModo').querySelector('[value=aovivo]').remove();
+      if (soSint) $('somModo').querySelector('[value=gravado]').remove();
       const mostraSom = () => { $('somBtn').setAttribute('aria-pressed', !mudo); $('somVol').hidden = mudo; $('somModo').hidden = mudo || !(perfil || temVivo); };
       $('somModo').value = modo; $('somModo').onchange = () => { modo = $('somModo').value; try { localStorage.somModo = modo; } catch (e) { } };
       $('somBtn').hidden = false; $('somVol').value = nivel; mostraSom();
@@ -376,7 +392,7 @@ const Controle = (() => {
     // câmbio automático: o seletor. P e N soltam o motor das rodas; R e P só parado. Em D, já entra na marcha que a velocidade pede
     let posicao = 'P', trocouEm = 0;
     let hVista, hFeita = 0, hFalta = false; // alavanca em H: posição lida no quadro anterior, a última atendida e se ela ainda não entrou
-    const roda = m => giro(Math.max(Math.abs(u[motriz]), Math.abs(vx)), m);
+    const roda = m => giro(Math.max(Math.abs(um()), Math.abs(vx)), m);
     const sobeEm = acel => v.rpmMax * (.34 + .6 * acel);   // giro da troca: cedo com o pé leve, perto do limite com o pé no fundo
     const seletor = p => {
       if (p === 'D' ? vx < -1 : p !== 'N' && Math.abs(vx) >= 1) return;
@@ -518,7 +534,7 @@ const Controle = (() => {
       if (hFalta) {
         if (v.automatico) { const p = alavanca > 0 ? 'D' : alavanca ? 'R' : 'N'; seletor(p); hFalta = posicao !== p; }
         else {
-          const entra = !alavanca || (alavanca > 0 ? alavanca <= v.marchas.length && giro(Math.abs(u[motriz]), alavanca) < v.rpmMax + 300 : v.re && Math.abs(vx) < 1);
+          const entra = !alavanca || (alavanca > 0 ? alavanca <= v.marchas.length && giro(Math.abs(um()), alavanca) < v.rpmMax + 300 : v.re && Math.abs(vx) < 1);
           marcha = entra ? alavanca : 0; hFalta = !entra;
         }
         if (hFalta) { perdaTexto = 'A marcha não entra'; perdaAte = agora + 100; }
@@ -531,7 +547,7 @@ const Controle = (() => {
         // em D: sobe quando o giro passa do ponto; reduz quando a marcha de baixo ficaria com folga abaixo dele (assim não fica indo e voltando)
         if (posicao === 'D' && agora - trocouEm > 350) {
           const era = marcha, ponto = sobeEm(acel);
-          if (marcha < v.marchas.length && giro(Math.abs(u[motriz]), marcha) > ponto) marcha++;
+          if (marcha < v.marchas.length && giro(Math.abs(um()), marcha) > ponto) marcha++;
           else if (marcha > 1 && roda(marcha - 1) < .72 * ponto) marcha--;
           if (marcha !== era) trocouEm = agora;
         }
@@ -539,7 +555,7 @@ const Controle = (() => {
         if (toques.has('sobe') && marcha < v.marchas.length) marcha++;
         if (toques.has('desce')) {
           const m = marcha - 1;
-          if (m > 0 ? giro(Math.abs(u[motriz]), m) < v.rpmMax + 300 : m === 0 || (v.re && Math.abs(vx) < 1)) marcha = m;
+          if (m > 0 ? giro(Math.abs(um()), m) < v.rpmMax + 300 : m === 0 || (v.re && Math.abs(vx) < 1)) marcha = m;
         }
         if (toques.has('re') && v.re && Math.abs(vx) < 1) marcha = -1;
       }
@@ -551,6 +567,7 @@ const Controle = (() => {
         else if (luz('seta')) luz('seta').click();
       }
       if (toques.has('alerta') && luz('alerta')) luz('alerta').click();
+      if (toques.has('tc') && v.tc) $('tcBtn').click();
       if (toques.has('alto') && luz('alto')) luz('alto').click();
       if (toques.has('farol')) $('luz').click();
       // as luzes do freio de mão, do neutro e as do miolo acompanham a simulação só no instante em que ela muda (puxou o freio,
@@ -644,7 +661,7 @@ const Controle = (() => {
       const esc = [[0, 0], [0, 0]]; // quanto cada eixo escorrega [no sentido da roda, de lado], na unidade em que o pico do pneu é PICO
       for (let i = 0; i < passos; i++) {
         // motor e embreagem. acoplado = giro que as rodas motrizes impõem; travada = embreagem solta, motor girando junto com elas
-        const acoplado = marcha ? giro(sentido * u[motriz], marcha) : 0;
+        const acoplado = marcha ? giro(sentido * um(), marcha) : 0;
         let motor = 0, travada = false; // motor = torque que chega ao câmbio, N·m
         // motor parado: o giro zera (ou fica nos 230 rpm do motor de partida) e o veículo segue solto, perdendo velocidade
         if (!funciona) rpm += ((giraDesde !== null ? 230 : 0) - rpm) * Math.min(1, h * (giraDesde !== null ? 14 : 4));
@@ -663,21 +680,28 @@ const Controle = (() => {
           const longo = vx * c + vyE * s, lado = vyE * c - vx * s; // velocidade do eixo no sentido da roda e de lado
           const den = Math.max(Math.abs(longo), 3);                // abaixo de uns 10 km/h o escorregamento deixa de ser relativo
           const kx = RIG_LONGO * (u[e] - longo) / den / ADER, ky = -RIG_LADO[e] * lado / den / ADER_LADO[e], k = Math.hypot(kx, ky);
-          const forca = carga * (k > 1e-6 ? pneu(k) / k : 1); // força por unidade de escorregamento e de aderência
+          const forca = carga * aderencia * (k > 1e-6 ? pneu(k) / k : 1); // força por unidade de escorregamento e de aderência
           const rig = forca * RIG_LONGO / den;                // rigidez no sentido da roda, N por m/s
           // a roda tem inércia (2% da massa do veículo por eixo, vista na banda) e, com a embreagem solta, leva junto a do motor.
           // Ela é integrada de forma implícita, para o passo não precisar ser ainda menor
-          const inercia = .02 * massa + (e === motriz && travada ? v.inercia * r * r / (raio * raio) : 0);
-          const tracao = e === motriz ? sentido * motor * r * RENDIMENTO / raio : 0;
+          const inercia = .02 * massa + (reparte[e] && travada ? reparte[e] * v.inercia * r * r / (raio * raio) : 0);
+          const tracao = reparte[e] * sentido * motor * tcFator * r * RENDIMENTO / raio;
           const livre = (inercia * u[e] + h * (tracao + rig * longo)) / (inercia + h * rig);
           // freios: no fundo pedem 1,15 g, mais do que os pneus dão, e sem ABS a roda trava; o freio de mão age atrás
           const freada = h * (freio * massa * G * 1.15 * (e ? 1 - v.freioDiant : v.freioDiant) + (e && mao ? massa * 4 : 0)) / (inercia + h * rig);
           u[e] = Math.abs(livre) <= freada ? 0 : livre - Math.sign(livre) * freada;
+          if (v.abs && freada > 0 && Math.abs(longo) > 1.5) { const min = .9 * PICO * den / RIG_LONGO; u[e] = longo > 0 ? Math.max(u[e], longo - min) : Math.min(u[e], longo + min); }   // ABS
           const fLongo = rig * (u[e] - longo), fLado = ADER_LADO[e] * forca * ky;
           const lateral = fLongo * s + fLado * c;
           fx += fLongo * c - fLado * s; fy += lateral; mz += (e ? -cgT : cgF) * lateral;
           esc[e] = [RIG_LONGO * (u[e] - longo) / den / ADER, ky];
         }
+        // controle de tração/estabilidade: mede o quanto as motrizes patinam e o quanto a traseira escapa e corta o torque na medida
+        if (tcLigado) {
+          const patina = Math.max(...[0, 1].filter(e => reparte[e]).map(e => esc[e][0] * sentido)), escapa = Math.abs(esc[1][1]);
+          const alvo = Math.max(0, Math.min(1, 1 - (patina - .7 * PICO) / (.35 * PICO))) * Math.max(0, Math.min(1, 1 - (escapa - .75 * PICO) / (.4 * PICO)));
+          tcFator += (alvo - tcFator) * Math.min(1, h * (alvo < tcFator ? 40 : 6));
+        } else tcFator = 1;
         // arrasto do ar e resistência à rolagem (esta some suave perto de parar)
         const f = fx - .5 * AR * v.cxA * Math.abs(vx) * vx - .013 * massa * G * Math.max(-1, Math.min(1, vx / .5));
         ax += (f / massa - ax) * Math.min(1, h * 20);
@@ -688,8 +712,9 @@ const Controle = (() => {
       // perda de aderência: roda travada pelo freio com o veículo andando, ou pneu escorregando além do pico
       const anda = Math.hypot(vx, vy) > 1.5;
       const perda = anda && u.some((x, e) => !x && (freio > .05 || (e && mao))) ? 'Rodas travadas'
-        : !anda && Math.abs(u[motriz]) < 1.5 ? ''
-        : esc[motriz][0] * sentido > 1.15 * PICO ? 'Patinando'
+        : !anda && Math.abs(um()) < 1.5 ? ''
+        : tcLigado && tcFator < .93 ? 'Controle de tração'
+        : Math.max(...[0, 1].filter(e => reparte[e]).map(e => esc[e][0] * sentido)) > 1.15 * PICO ? 'Patinando'
         : Math.abs(esc[1][1]) > 1.15 * PICO ? 'Saindo de traseira' : Math.abs(esc[0][1]) > 1.15 * PICO ? 'Saindo de frente' : '';
       if (perda) { perdaTexto = perda; perdaAte = agora + 400; }
       $('aviso').textContent = quebrado ? 'Motor quebrado: pressão demais' : morto ? 'Sem combustível' : secoDesde !== null ? 'Combustível acabando' : !rodando ? (contato ? 'Motor parado' : 'Ignição desligada') : agora < perdaAte ? perdaTexto : '';
